@@ -66,6 +66,16 @@ const UserManagement = () => {
         }
     };
 
+    const handleVerify = async (userId, approved) => {
+        try {
+            await api.put(`/admin/users/${userId}/verify?approved=${approved}`);
+            notify.success(approved ? 'Đã phê duyệt xác thực' : 'Đã từ chối xác thực');
+            fetchData();
+        } catch (error) {
+            notify.error('Lỗi khi cập nhật xác thực user');
+        }
+    };
+
     // Filter Logic
     const filteredUsers = users.filter(user => {
         const roleMatch = filters.role === 'ALL' || user.role?.toString().toUpperCase() === filters.role.toUpperCase();
@@ -99,7 +109,7 @@ const UserManagement = () => {
                         <p className="text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Total Users</p>
                         <div className="flex items-baseline gap-2">
                             <span className="text-3xl font-extrabold text-slate-900">{stats?.totalUsers || 0}</span>
-                            <span className="text-[11px] text-[#00cfa8] font-bold">+ {users.filter(u => new Date(u.createdAt) > new Date(Date.now() - 24*60*60*1000)).length} today</span>
+                            <span className="text-[11px] text-[#00cfa8] font-bold">+ {users.filter(u => new Date(u.createdAt) > new Date(Date.now() - 24 * 60 * 60 * 1000)).length} today</span>
                         </div>
                         <div className="mt-4 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                             <div className="bg-[#13ecc8] h-full rounded-full" style={{ width: '85%' }}></div>
@@ -113,7 +123,7 @@ const UserManagement = () => {
                             <span className="text-3xl font-extrabold text-slate-900">
                                 {users.filter(u => u.role === 'SELLER' && u.status === 'ACTIVE').length}
                             </span>
-                            <span className="material-symbols-outlined text-[#13ecc8] text-[40px]" style={{fontVariationSettings: "'FILL' 1"}}>store</span>
+                            <span className="material-symbols-outlined text-[#13ecc8] text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>store</span>
                         </div>
                         <p className="mt-4 text-[11px] text-slate-400 font-medium">Verified farming partners</p>
                     </div>
@@ -125,7 +135,7 @@ const UserManagement = () => {
                             <span className="text-3xl font-extrabold text-slate-900">
                                 {users.filter(u => u.role === 'BUYER' && u.status === 'ACTIVE').length}
                             </span>
-                            <span className="material-symbols-outlined text-blue-500 text-[40px]" style={{fontVariationSettings: "'FILL' 1"}}>shopping_cart</span>
+                            <span className="material-symbols-outlined text-blue-500 text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_cart</span>
                         </div>
                         <p className="mt-4 text-[11px] text-slate-400 font-medium">Active marketplace traders</p>
                     </div>
@@ -141,7 +151,7 @@ const UserManagement = () => {
                             <p className="mt-4 text-[11px] text-cyan-800/70 font-bold">AI Verified Products</p>
                         </div>
                         <div className="absolute -right-4 -bottom-4 opacity-10 group-hover:scale-110 transition-transform duration-500">
-                            <span className="material-symbols-outlined text-8xl" style={{fontVariationSettings: "'FILL' 1"}}>smart_toy</span>
+                            <span className="material-symbols-outlined text-8xl" style={{ fontVariationSettings: "'FILL' 1" }}>smart_toy</span>
                         </div>
                     </div>
                 </section>
@@ -152,9 +162,9 @@ const UserManagement = () => {
                     <div className="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-slate-50/50">
                         <div className="flex items-center gap-4 flex-wrap w-full sm:w-auto">
                             <div className="relative w-full sm:min-w-[200px]">
-                                <select 
+                                <select
                                     value={filters.role}
-                                    onChange={(e) => {setFilters({...filters, role: e.target.value}); setCurrentPage(1);}}
+                                    onChange={(e) => { setFilters({ ...filters, role: e.target.value }); setCurrentPage(1); }}
                                     className="w-full bg-white border border-slate-200 outline-none rounded-lg text-sm px-4 py-2 appearance-none focus:ring-1 focus:ring-[#13ecc8] transition-all text-slate-700 font-medium cursor-pointer"
                                 >
                                     <option value="ALL">Vai trò (Tất cả)</option>
@@ -165,9 +175,9 @@ const UserManagement = () => {
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined pointer-events-none text-slate-400 text-sm">expand_more</span>
                             </div>
                             <div className="relative w-full sm:min-w-[200px]">
-                                <select 
+                                <select
                                     value={filters.status}
-                                    onChange={(e) => {setFilters({...filters, status: e.target.value}); setCurrentPage(1);}}
+                                    onChange={(e) => { setFilters({ ...filters, status: e.target.value }); setCurrentPage(1); }}
                                     className="w-full bg-white border border-slate-200 outline-none rounded-lg text-sm px-4 py-2 appearance-none focus:ring-1 focus:ring-[#13ecc8] transition-all text-slate-700 font-medium cursor-pointer"
                                 >
                                     <option value="ALL">Trạng thái (Tất cả)</option>
@@ -186,7 +196,8 @@ const UserManagement = () => {
                                 <tr className="bg-slate-50 border-b border-slate-100">
                                     <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Người dùng</th>
                                     <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">ID Người dùng</th>
-                                    <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Vai trò</th>
+                                    <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Thông tin liên hệ</th>
+                                    <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Xác thực</th>
                                     <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Trạng thái</th>
                                     <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 whitespace-nowrap">Ngày tham gia</th>
                                     <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-bold text-slate-500 text-right whitespace-nowrap">Hành động</th>
@@ -199,7 +210,7 @@ const UserManagement = () => {
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-200">
                                                     {user.avatarUrl ? (
-                                                        <img className="w-full h-full object-cover" alt={user.fullName} src={user.avatarUrl}/>
+                                                        <img className="w-full h-full object-cover" alt={user.fullName} src={user.avatarUrl} />
                                                     ) : (
                                                         <span className="material-symbols-outlined text-slate-400">person</span>
                                                     )}
@@ -214,22 +225,34 @@ const UserManagement = () => {
                                             {user.id.substring(0, 8).toUpperCase()}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
-                                                user.role?.toString().toUpperCase() === 'ADMIN' ? 'bg-purple-100 text-purple-700' :
-                                                user.role?.toString().toUpperCase() === 'SELLER' ? 'bg-[#13ecc8]/10 text-cyan-800' :
-                                                'bg-blue-50 text-blue-700'
-                                            }`}>
-                                                {user.role || 'N/A'}
+                                            <div className="flex flex-col gap-1">
+                                                <span className={`w-fit px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${user.role?.toString().toUpperCase() === 'ADMIN' ? 'bg-purple-100 text-purple-700' :
+                                                    user.role?.toString().toUpperCase() === 'SELLER' ? 'bg-[#13ecc8]/10 text-cyan-800' :
+                                                        'bg-blue-50 text-blue-700'
+                                                    }`}>
+                                                    {user.role || 'N/A'}
+                                                </span>
+                                                <p className="text-[10px] text-slate-500 font-medium">SĐT: {user.phoneNumber || 'N/A'}</p>
+                                                <p className="text-[10px] text-slate-500 font-medium truncate max-w-[150px]" title={user.address}>ĐC: {user.address || 'N/A'}</p>
+                                                {user.role === 'SELLER' && (
+                                                    <p className="text-[10px] text-primary font-bold truncate max-w-[150px]" title={user.companyName}>🏢 {user.companyName || 'Chưa có tên trại'}</p>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap">
+                                            <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${user.verificationStatus === 'VERIFIED' ? 'bg-green-100 text-green-700' :
+                                                user.verificationStatus === 'PENDING' ? 'bg-amber-100 text-amber-700 animate-pulse' :
+                                                    'bg-slate-100 text-slate-500'
+                                                }`}>
+                                                {user.verificationStatus}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="flex items-center gap-2">
-                                                <span className={`w-2 h-2 rounded-full ${
-                                                    user.status === 'ACTIVE' ? 'bg-[#13ecc8] shadow-[0_0_8px_rgba(19,236,200,0.6)]' : 'bg-slate-300'
-                                                }`}></span>
-                                                <span className={`text-xs font-bold ${
-                                                    user.status === 'ACTIVE' ? 'text-slate-700' : 'text-slate-400'
-                                                }`}>{user.status}</span>
+                                                <span className={`w-2 h-2 rounded-full ${user.status === 'ACTIVE' ? 'bg-[#13ecc8] shadow-[0_0_8px_rgba(19,236,200,0.6)]' : 'bg-slate-300'
+                                                    }`}></span>
+                                                <span className={`text-xs font-bold ${user.status === 'ACTIVE' ? 'text-slate-700' : 'text-slate-400'
+                                                    }`}>{user.status}</span>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-xs text-slate-500 font-medium whitespace-nowrap">
@@ -237,11 +260,28 @@ const UserManagement = () => {
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button 
+                                                {user.verificationStatus === 'PENDING' && (
+                                                    <>
+                                                        <button
+                                                            onClick={() => handleVerify(user.id, true)}
+                                                            className="p-1.5 rounded-lg hover:bg-green-50 text-slate-400 hover:text-green-500"
+                                                            title="Phê duyệt xác thực"
+                                                        >
+                                                            <span className="material-symbols-outlined text-lg">verified</span>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleVerify(user.id, false)}
+                                                            className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500"
+                                                            title="Từ chối xác thực"
+                                                        >
+                                                            <span className="material-symbols-outlined text-lg">cancel</span>
+                                                        </button>
+                                                    </>
+                                                )}
+                                                <button
                                                     onClick={() => handleToggleStatus(user.id, user.status)}
-                                                    className={`p-1.5 rounded-lg transition-all shadow-sm ${
-                                                        user.status === 'ACTIVE' ? 'hover:bg-red-50 text-slate-400 hover:text-red-500' : 'hover:bg-green-50 text-slate-400 hover:text-green-500'
-                                                    }`}
+                                                    className={`p-1.5 rounded-lg transition-all shadow-sm ${user.status === 'ACTIVE' ? 'hover:bg-red-50 text-slate-400 hover:text-red-500' : 'hover:bg-green-50 text-slate-400 hover:text-green-500'
+                                                        }`}
                                                     title={user.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
                                                 >
                                                     <span className="material-symbols-outlined text-lg">
@@ -258,28 +298,27 @@ const UserManagement = () => {
 
                     {/* Pagination */}
                     <div className="p-6 bg-slate-50 flex items-center justify-between border-t border-slate-100">
-                        <p className="text-xs text-slate-500 font-medium">Đang hiển thị <span className="text-slate-900 font-bold">{(currentPage-1)*itemsPerPage + 1}-{Math.min(currentPage*itemsPerPage, filteredUsers.length)}</span> của <span className="text-slate-900 font-bold">{filteredUsers.length}</span></p>
+                        <p className="text-xs text-slate-500 font-medium">Đang hiển thị <span className="text-slate-900 font-bold">{(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, filteredUsers.length)}</span> của <span className="text-slate-900 font-bold">{filteredUsers.length}</span></p>
                         <div className="flex items-center gap-2">
-                            <button 
-                                onClick={() => setCurrentPage(p => Math.max(1, p-1))}
+                            <button
+                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                                 disabled={currentPage === 1}
                                 className="p-2 border border-slate-200 rounded-lg hover:bg-white transition-all text-slate-400 disabled:opacity-50"
                             >
                                 <span className="material-symbols-outlined text-[18px]">chevron_left</span>
                             </button>
                             {[...Array(totalPages)].map((_, i) => (
-                                <button 
-                                    key={i+1}
-                                    onClick={() => setCurrentPage(i+1)}
-                                    className={`w-8 h-8 rounded-lg font-bold text-xs shadow-sm transition-all ${
-                                        currentPage === i+1 ? 'bg-slate-800 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
+                                <button
+                                    key={i + 1}
+                                    onClick={() => setCurrentPage(i + 1)}
+                                    className={`w-8 h-8 rounded-lg font-bold text-xs shadow-sm transition-all ${currentPage === i + 1 ? 'bg-slate-800 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                                        }`}
                                 >
-                                    {i+1}
+                                    {i + 1}
                                 </button>
                             ))}
-                            <button 
-                                onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))}
+                            <button
+                                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                                 disabled={currentPage === totalPages}
                                 className="p-2 border border-slate-200 rounded-lg hover:bg-white transition-all text-slate-400 disabled:opacity-50"
                             >
@@ -315,45 +354,45 @@ const UserManagement = () => {
                                     <span className="material-symbols-outlined">close</span>
                                 </button>
                             </div>
-                            
+
                             <form onSubmit={handleCreateUser}>
                                 <div className="p-6 space-y-4">
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-bold text-slate-700 uppercase tracking-widest">Họ và tên *</label>
-                                        <input 
+                                        <input
                                             required
                                             value={newUser.fullName}
-                                            onChange={(e) => setNewUser({...newUser, fullName: e.target.value})}
-                                            type="text" placeholder="Nhập họ và tên" 
+                                            onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })}
+                                            type="text" placeholder="Nhập họ và tên"
                                             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-[#13ecc8] outline-none transition-all text-sm"
                                         />
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-bold text-slate-700 uppercase tracking-widest">Email *</label>
-                                        <input 
+                                        <input
                                             required
                                             value={newUser.email}
-                                            onChange={(e) => setNewUser({...newUser, email: e.target.value})}
-                                            type="email" placeholder="email@aquatrade.ai" 
+                                            onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                                            type="email" placeholder="email@aquatrade.ai"
                                             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-[#13ecc8] outline-none transition-all text-sm"
                                         />
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-widest">Mật khẩu *</label>
-                                            <input 
+                                            <input
                                                 required
                                                 value={newUser.password}
-                                                onChange={(e) => setNewUser({...newUser, password: e.target.value})}
-                                                type="password" 
+                                                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                                                type="password"
                                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-[#13ecc8] outline-none transition-all text-sm"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-bold text-slate-700 uppercase tracking-widest">Vai trò</label>
-                                            <select 
+                                            <select
                                                 value={newUser.role}
-                                                onChange={(e) => setNewUser({...newUser, role: e.target.value})}
+                                                onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-[#13ecc8] outline-none transition-all text-sm appearance-none cursor-pointer"
                                             >
                                                 <option value="SELLER">Seller</option>

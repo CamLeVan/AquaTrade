@@ -98,7 +98,7 @@ public class OrderServiceImplTest {
         OrderDto.OrderResponse response = orderService.createOrder(request);
 
         // Assert
-        assertThat(buyer.getWalletBalance()).isEqualByComparingTo("9500000");
+        assertThat(buyer.getWalletBalance()).isEqualByComparingTo("9425000");
         assertThat(listing.getAvailableQuantity()).isEqualTo(90);
         assertThat(response.getStatus()).isEqualTo(OrderStatus.ESCROW_LOCKED);
         verify(transactionRepository, times(1)).save(any(Transaction.class));

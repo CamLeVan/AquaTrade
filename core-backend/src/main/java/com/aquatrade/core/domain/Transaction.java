@@ -47,5 +47,8 @@ public class Transaction extends BaseObject {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private TransactionStatus status;
+
+    @Column(name = "note")
+    private String note;
 }
 

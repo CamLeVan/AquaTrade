@@ -5,6 +5,7 @@ const Header = () => {
     const [userName, setUserName] = useState('Khách');
     const [userRole, setUserRole] = useState('Visitor');
     const [avatarUrl, setAvatarUrl] = useState(null);
+    const [verificationStatus, setVerificationStatus] = useState('VERIFIED');
 
     useEffect(() => {
         const fetchUserProfile = async () => {
@@ -15,6 +16,7 @@ const Header = () => {
                         setUserName(response.data.data.fullName);
                         setUserRole(response.data.data.role);
                         setAvatarUrl(response.data.data.avatarUrl);
+                        setVerificationStatus(response.data.data.verificationStatus);
                     }
                 } catch (error) {
                     console.error("Failed to fetch user profile", error);
@@ -26,6 +28,13 @@ const Header = () => {
     }, []);
 
     return (
+        <>
+        {verificationStatus !== 'VERIFIED' && userRole !== 'ADMIN' && (
+            <div className="bg-amber-500 text-white text-[11px] py-1 px-8 flex items-center justify-center space-x-2 animate-pulse">
+                <span className="material-icons-outlined text-sm">warning</span>
+                <span className="font-medium">Tài khoản của bạn chưa được xác thực. Vui lòng vào Cài đặt để xác thực tài khoản và tăng độ tin cậy.</span>
+            </div>
+        )}
         <header className="h-16 bg-white/70 dark:bg-background-dark/70 backdrop-blur-md sticky top-0 z-40 px-8 flex items-center justify-between border-b border-primary/5">
             <div className="flex-1 max-w-xl">
                 <div className="relative group">
@@ -62,6 +71,7 @@ const Header = () => {
                 </div>
             </div>
         </header>
+        </>
     );
 };
 

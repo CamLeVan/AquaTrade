@@ -11,6 +11,11 @@ const Wallet = () => {
     const [depositAmount, setDepositAmount] = useState('');
     const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
     const [isDepositing, setIsDepositing] = useState(false);
+    const [showEscrowModal, setShowEscrowModal] = useState(false);
+    const [escrowDetails, setEscrowDetails] = useState([]);
+    const [loadingEscrow, setLoadingEscrow] = useState(false);
+    const user = JSON.parse(localStorage.getItem('user'));
+    const isAdmin = user?.role === 'ADMIN';
 
     const [showQR, setShowQR] = useState(false);
     
@@ -20,6 +25,22 @@ const Wallet = () => {
             return;
         }
         setShowQR(true);
+    };
+
+    const handleApprovePayout = async (orderId) => {
+        if (!window.confirm("Xác nhận giải ngân tiền cho Người bán? Hành động này không thể hoàn tác.")) return;
+
+        try {
+            const response = await api.post(`/orders/${orderId}/approve-payout`);
+            if (response.data.status === 'success') {
+                notify.success('Đã giải ngân tiền thành công!');
+                // Refresh data
+                fetchEscrowDetails();
+                fetchWalletData();
+            }
+        } catch (error) {
+            notify.error('Lỗi: ' + (error.response?.data?.message || error.message));
+        }
     };
 
     const fetchWalletData = async () => {
@@ -33,6 +54,20 @@ const Wallet = () => {
             console.error('Lỗi khi tải thông tin ví:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchEscrowDetails = async () => {
+        try {
+            setLoadingEscrow(true);
+            const response = await api.get('/orders/escrow-details');
+            if (response.data.status === 'success') {
+                setEscrowDetails(response.data.data);
+            }
+        } catch (error) {
+            console.error('Lỗi khi tải chi tiết tạm giữ:', error);
+        } finally {
+            setLoadingEscrow(false);
         }
     };
 
@@ -189,18 +224,24 @@ const Wallet = () => {
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Dòng tiền vào</p>
-                                        <p className="text-lg font-bold text-slate-800">+ 12.500.000₫</p>
+                                        <p className="text-lg font-bold text-slate-800">+ {(walletData?.totalIncome || 0).toLocaleString()}₫</p>
                                     </div>
                                 </div>
                             </div>
-                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+                            <div 
+                                onClick={() => { if (isAdmin) { setShowEscrowModal(true); fetchEscrowDetails(); } }}
+                                className={`p-6 rounded-3xl border border-slate-100 shadow-sm transition-all ${isAdmin ? 'bg-white hover:bg-slate-50 cursor-pointer hover:scale-105 active:scale-95' : 'bg-white'}`}
+                            >
                                 <div className="flex items-center gap-4 mb-2">
                                     <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
                                         <span className="material-symbols-outlined">lock</span>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Đang tạm giữ</p>
-                                        <p className="text-lg font-bold text-slate-800">5.200.000₫</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Đang tạm giữ</p>
+                                            {isAdmin && <span className="material-symbols-outlined text-[12px] text-cyan-500 animate-pulse">visibility</span>}
+                                        </div>
+                                        <p className="text-lg font-bold text-slate-800">{(walletData?.escrowBalance || 0).toLocaleString()}₫</p>
                                     </div>
                                 </div>
                             </div>
@@ -248,8 +289,8 @@ const Wallet = () => {
                                                         <span className="material-symbols-outlined text-xl">{getTransactionIcon(tx.type)}</span>
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-bold text-slate-800">{tx.type}</p>
-                                                        <p className="text-[10px] text-slate-400 font-bold uppercase">{tx.paymentMethod || 'SYSTEM'}</p>
+                                                        <p className="text-sm font-bold text-slate-800">{tx.note || tx.type}</p>
+                                                        <p className="text-[10px] text-slate-400 font-bold uppercase">{tx.type} • {tx.paymentMethod || 'SYSTEM'}</p>
                                                     </div>
                                                 </div>
                                             </td>
@@ -267,10 +308,25 @@ const Wallet = () => {
                                                 </p>
                                             </td>
                                             <td className="px-8 py-5">
-                                                <p className={`text-sm font-black ${tx.type === 'TOP_UP' || tx.type === 'ORDER_PAYOUT' || tx.type === 'ESCROW_RELEASE' ? 'text-emerald-500' : 'text-slate-800'}`}>
-                                                    {tx.type === 'TOP_UP' || tx.type === 'ORDER_PAYOUT' || tx.type === 'ESCROW_RELEASE' ? '+' : '-'} {tx.amount?.toLocaleString()}₫
-                                                </p>
-                                                <p className="text-[10px] text-slate-400 font-medium italic">Balance: {tx.postBalance?.toLocaleString()}₫</p>
+                                                {(() => {
+                                                    let isPositive = false;
+                                                    if (isAdmin) {
+                                                        // Góc nhìn của Admin: Tiền vào hệ thống là +, Tiền chi ra là -
+                                                        isPositive = ['TOP_UP', 'ESCROW_LOCK', 'PLATFORM_COMMISSION'].includes(tx.type);
+                                                    } else {
+                                                        // Góc nhìn của User: Thu nhập là +, Chi tiêu là -
+                                                        isPositive = ['TOP_UP', 'ORDER_PAYOUT', 'ESCROW_RELEASE', 'REFUND', 'SELL_PAYOUT', 'DISPUTE_REFUND'].includes(tx.type);
+                                                    }
+                                                    
+                                                    return (
+                                                        <>
+                                                            <p className={`text-sm font-black ${isPositive ? 'text-emerald-500' : 'text-slate-800'}`}>
+                                                                {isPositive ? '+' : '-'} {tx.amount?.toLocaleString()}₫
+                                                            </p>
+                                                            <p className="text-[10px] text-slate-400 font-medium italic">Balance: {tx.postBalance?.toLocaleString()}₫</p>
+                                                        </>
+                                                    );
+                                                })()}
                                             </td>
                                             <td className="px-8 py-5 text-right">
                                                 <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.1em] ${
@@ -420,6 +476,98 @@ const Wallet = () => {
                                         </div>
                                     </>
                                 )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+                {/* Escrow Detail Modal for Admin */}
+                {showEscrowModal && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
+                        <div className="bg-white w-full max-w-4xl rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[80vh]">
+                            <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                                <div>
+                                    <h3 className="text-2xl font-black tracking-tight text-slate-800">Chi tiết quỹ Tín thác (Escrow)</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Danh sách các đơn hàng đang khóa tiền trên hệ thống</p>
+                                </div>
+                                <button 
+                                    onClick={() => setShowEscrowModal(false)}
+                                    className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors"
+                                >
+                                    <span className="material-symbols-outlined">close</span>
+                                </button>
+                            </div>
+                            
+                            <div className="flex-1 overflow-y-auto p-0">
+                                {loadingEscrow ? (
+                                    <div className="p-20 flex flex-col items-center justify-center gap-4">
+                                        <div className="w-10 h-10 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
+                                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Đang truy vấn dữ liệu...</p>
+                                    </div>
+                                ) : (
+                                    <table className="w-full text-left border-collapse">
+                                        <thead className="sticky top-0 bg-white z-10">
+                                            <tr className="border-b border-slate-100">
+                                                <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Đơn hàng</th>
+                                                <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Đối tác (Mua → Bán)</th>
+                                                <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Trạng thái</th>
+                                                <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">Số tiền tạm giữ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-50">
+                                            {escrowDetails.map((order) => (
+                                                <tr key={order.id} className="hover:bg-slate-50/50 transition-colors">
+                                                    <td className="px-8 py-4">
+                                                        <p className="text-xs font-black text-slate-800 uppercase tracking-tighter">#{order.id.substring(0,8)}</p>
+                                                        <p className="text-[10px] font-medium text-slate-400 truncate max-w-[150px]">{order.listingTitle}</p>
+                                                    </td>
+                                                    <td className="px-8 py-4">
+                                                        <p className="text-xs font-bold text-slate-700">{order.buyerName}</p>
+                                                        <p className="text-[10px] text-slate-400">→ {order.sellerName}</p>
+                                                    </td>
+                                                    <td className="px-8 py-4">
+                                                        <span className={`px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-wider ${
+                                                            order.status === 'READY_TO_PAYOUT' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :
+                                                            order.status === 'SHIPPING' ? 'bg-blue-50 text-blue-600 border border-blue-100' :
+                                                            'bg-slate-100 text-slate-500'
+                                                        }`}>
+                                                            {order.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-8 py-4 text-right">
+                                                        <div className="flex flex-col items-end gap-1">
+                                                            <p className="text-sm font-black text-slate-800">{order.totalPrice?.toLocaleString()}₫</p>
+                                                            {order.status === 'READY_TO_PAYOUT' && (
+                                                                <button
+                                                                    onClick={() => handleApprovePayout(order.id)}
+                                                                    className="px-3 py-1 bg-emerald-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-emerald-600 transition-all shadow-md shadow-emerald-500/20 active:scale-95 my-1"
+                                                                >
+                                                                    Giải ngân
+                                                                </button>
+                                                            )}
+                                                            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">
+                                                                {new Date(order.createdAt).toLocaleDateString('vi-VN')}
+                                                            </p>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {escrowDetails.length === 0 && (
+                                                <tr>
+                                                    <td colSpan="4" className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest opacity-50 italic">
+                                                        Hiện không có tiền tạm giữ trên hệ thống
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                )}
+                            </div>
+                            
+                            <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Tổng cộng tạm giữ</p>
+                                <p className="text-xl font-black text-slate-900">
+                                    {escrowDetails.reduce((sum, item) => sum + (item.totalPrice || 0), 0).toLocaleString()}₫
+                                </p>
                             </div>
                         </div>
                     </div>

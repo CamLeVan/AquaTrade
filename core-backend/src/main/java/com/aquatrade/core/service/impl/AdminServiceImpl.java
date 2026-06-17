@@ -2,6 +2,7 @@ package com.aquatrade.core.service.impl;
 
 import com.aquatrade.core.domain.Listing;
 import com.aquatrade.core.domain.enums.ListingStatus;
+import com.aquatrade.core.domain.enums.VerificationStatus;
 import com.aquatrade.core.dto.AdminDto;
 import com.aquatrade.core.dto.ListingDto;
 import com.aquatrade.core.repository.ListingRepository;
@@ -33,12 +34,12 @@ public class AdminServiceImpl implements AdminService {
     private final SystemTreasuryRepository systemTreasuryRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AdminServiceImpl(ListingRepository listingRepository, 
-                            UserRepository userRepository, 
-                            OrderRepository orderRepository, 
-                            DisputeRepository disputeRepository, 
-                            SystemTreasuryRepository systemTreasuryRepository, 
-                            PasswordEncoder passwordEncoder) {
+    public AdminServiceImpl(ListingRepository listingRepository,
+            UserRepository userRepository,
+            OrderRepository orderRepository,
+            DisputeRepository disputeRepository,
+            SystemTreasuryRepository systemTreasuryRepository,
+            PasswordEncoder passwordEncoder) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
@@ -60,7 +61,7 @@ public class AdminServiceImpl implements AdminService {
         user.setRole(request.getRole());
         user.setStatus(com.aquatrade.core.domain.enums.UserStatus.ACTIVE);
         user.setWalletBalance(BigDecimal.ZERO);
-        
+
         userRepository.save(user);
 
         AdminDto.UserSummary summary = new AdminDto.UserSummary();
@@ -70,6 +71,11 @@ public class AdminServiceImpl implements AdminService {
         summary.setRole(user.getRole().name());
         summary.setAvatarUrl(user.getAvatarUrl());
         summary.setStatus(user.getStatus());
+        summary.setVerificationStatus(user.getVerificationStatus() != null ? user.getVerificationStatus()
+                : com.aquatrade.core.domain.enums.VerificationStatus.UNVERIFIED);
+        summary.setPhoneNumber(user.getPhoneNumber());
+        summary.setAddress(user.getAddress());
+        summary.setCompanyName(user.getCompanyName());
         summary.setCreatedAt(user.getCreatedAt());
         return summary;
     }
@@ -84,6 +90,11 @@ public class AdminServiceImpl implements AdminService {
             summary.setRole(u.getRole() != null ? u.getRole().name() : "BUYER");
             summary.setAvatarUrl(u.getAvatarUrl());
             summary.setStatus(u.getStatus());
+            summary.setVerificationStatus(u.getVerificationStatus() != null ? u.getVerificationStatus()
+                    : com.aquatrade.core.domain.enums.VerificationStatus.UNVERIFIED);
+            summary.setPhoneNumber(u.getPhoneNumber());
+            summary.setAddress(u.getAddress());
+            summary.setCompanyName(u.getCompanyName());
             summary.setCreatedAt(u.getCreatedAt());
             return summary;
         }).collect(Collectors.toList());
@@ -93,7 +104,7 @@ public class AdminServiceImpl implements AdminService {
     public List<ListingDto> getAllPendingListings() {
         List<Listing> pendingListings = listingRepository.findByStatus(ListingStatus.PENDING_REVIEW);
         log.info(">>> [DEBUG] Tìm thấy {} tin đăng đang ở trạng thái PENDING_REVIEW", pendingListings.size());
-        
+
         return pendingListings.stream()
                 .map(l -> ListingDto.builder()
                         .id(l.getId().toString())
@@ -123,7 +134,7 @@ public class AdminServiceImpl implements AdminService {
     public void moderateListing(String listingId, AdminDto.ModerateListingRequest request) {
         Listing listing = listingRepository.findById(UUID.fromString(listingId))
                 .orElseThrow(() -> new IllegalArgumentException("Listing not found"));
-        
+
         listing.setStatus(request.getModerationStatus());
         listing.setModerationNote(request.getModerationNote());
         listingRepository.save(listing);
@@ -133,8 +144,23 @@ public class AdminServiceImpl implements AdminService {
     public void toggleUserStatus(String userId, AdminDto.ToggleUserStatusRequest request) {
         com.aquatrade.core.domain.User user = userRepository.findById(UUID.fromString(userId))
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        
+
         user.setStatus(request.getNewStatus());
+        userRepository.save(user);
+    }
+
+    @Override
+    public void verifyUser(String userId, boolean approved) {
+        com.aquatrade.core.domain.User user = userRepository.findById(UUID.fromString(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng"));
+
+        if (approved) {
+            user.setVerificationStatus(com.aquatrade.core.domain.enums.VerificationStatus.VERIFIED);
+            log.info("Admin đã phê duyệt xác thực cho người dùng: {}", user.getEmail());
+        } else {
+            user.setVerificationStatus(com.aquatrade.core.domain.enums.VerificationStatus.UNVERIFIED);
+            log.info("Admin đã từ chối xác thực cho người dùng: {}", user.getEmail());
+        }
         userRepository.save(user);
     }
 
@@ -179,28 +205,39 @@ public class AdminServiceImpl implements AdminService {
         BigDecimal revenue = systemTreasuryRepository.findAll().stream()
                 .map(com.aquatrade.core.domain.SystemTreasury::getTotalRevenue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
+
         long userCount = userRepository.count();
         long disputeCount = disputeRepository.countByStatus(com.aquatrade.core.domain.enums.DisputeStatus.OPEN);
         long activeListingCount = listingRepository.countByStatus(ListingStatus.AVAILABLE);
         long totalListingCount = listingRepository.count();
-        long pendingListingCount = listingRepository.countByStatus(ListingStatus.PENDING_REVIEW);
-        
+        long pendingListings = listingRepository.countByStatus(ListingStatus.PENDING_REVIEW);
+        long pendingVerifications = userRepository.countByVerificationStatus(VerificationStatus.PENDING);
+
         List<AdminDto.DailyStat> dailyStats = new java.util.ArrayList<>();
         for (int i = 6; i >= 0; i--) {
             LocalDateTime date = LocalDateTime.now().minusDays(i);
-            long count = orderRepository.countByCreatedAtBetween(date.withHour(0).withMinute(0), date.withHour(23).withMinute(59));
+            long count = orderRepository.countByCreatedAtBetween(date.withHour(0).withMinute(0),
+                    date.withHour(23).withMinute(59));
             dailyStats.add(new AdminDto.DailyStat(date.toLocalDate().toString(), count));
         }
-        
-        return new AdminDto.SystemStatsSummary(revenue, userCount, disputeCount, 99.98, activeListingCount, totalListingCount, pendingListingCount, dailyStats);
+
+        return new AdminDto.SystemStatsSummary(
+                revenue,
+                userCount,
+                disputeCount,
+                99.98,
+                activeListingCount,
+                totalListingCount,
+                pendingListings,
+                pendingVerifications,
+                dailyStats);
     }
 
     @Override
     public List<ListingDto> getAllListings() {
         List<Listing> allListings = listingRepository.findByStatusNot(ListingStatus.DELETED);
         log.info(">>> [DEBUG] Tổng số tin đăng (không tính DELETED) trong database: {}", allListings.size());
-        
+
         return allListings.stream()
                 .map(l -> ListingDto.builder()
                         .id(l.getId().toString())

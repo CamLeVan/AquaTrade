@@ -2,46 +2,53 @@ package com.aquatrade.core.dto;
 
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * DTO cho kết quả kiểm định AI — nhận qua WebSocket.
- * Kênh: /ws/orders/{orderId}/count-ai
- */
 public class AIDetectionDto {
 
-    /**
-     * Payload trung gian — FE nhận liên tục mỗi frame để cập nhật real-time.
-     */
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class ProcessingPayload {
-        private String status;     // luôn = "PROCESSING"
+        private String status;
         private String orderId;
-        private Integer currentCount; // Số con đang đếm tạm thời (chưa chốt)
+        private Integer batchIndex;
+        private String batchName;
+        private Integer currentCount;
     }
 
-    /**
-     * Payload cuối cùng — BE tự ngắt WebSocket sau khi gửi.
-     */
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class DonePayload {
-        private String status;     // luôn = "DONE"
+        private String status;
         private String orderId;
-        private String errorMessage; // Thông báo lỗi từ AI nếu đếm thất bại
-        private Integer aiFishCount;       // Số con chính thức (kết quả 95th Percentile)
-        private Integer healthScore;        // Chỉ số sức khỏe (0-100) dựa trên vận động
-        private String qualityStatus;      // Cảnh báo chất lượng đầu vào (NORMAL/LOW)
-        private String aiImageUrl;          // Link ảnh có bounding box
-        private String proofHash;           // SHA-256 chống giả mạo
+        private String errorMessage;
+        private Integer aiFishCount;
+        private Integer batchIndex;
+        private String batchName;
+        private Integer healthScore;
+        private String qualityStatus;
+        private String aiImageUrl;
+        private String proofHash;
 
-        // 🔜 Mở rộng sau khi AI model hỗ trợ
-        private BigDecimal averageSize;     // Kích thước trung bình (cm)
-        private Integer impuritiesCount;    // Số tạp chất phát hiện
-        private Integer colorUniformity;    // Độ đồng nhất màu (%)
-        private String aiNotes;             // Cảnh báo từ AI
+        private Integer expectedQuantity;
+        private Integer aiTolerancePercent;
+        private Integer sellerAiTotalCount;
+        private Integer sellerAiSuccessfulBatchCount;
+        private Integer aiProgressPercent;
+        private Integer aiDiscrepancyPercent;
+        private String aiVerificationStatus;
+
+        private BigDecimal averageSize;
+        private Integer impuritiesCount;
+        private Integer colorUniformity;
+        private String aiNotes;
 
         private LocalDateTime createdAt;
     }

@@ -47,9 +47,27 @@ def main():
         
         app = QApplication(sys.argv)
         
+        # Thêm parser để đọc order_id và video_path từ dòng lệnh
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--order_id', type=str, default=None)
+        parser.add_argument('--video_path', type=str, default=None)
+        args, unknown = parser.parse_known_args()
+        
         # Khởi tạo bộ đếm cá với đường dẫn model
         fish_counter = FishCounter(model_path=model_path)  
         fish_counter.set_counting_method("statistical")
+        
+        # Cấu hình các tham số nếu có từ CLI
+        if args.order_id:
+            fish_counter.current_order_id = args.order_id
+            logging.info(f"Loaded order_id from command line: {args.order_id}")
+        if args.video_path:
+            # Ưu tiên sử dụng video truyền vào thay vì video mặc định
+            fish_counter.current_video_path = args.video_path
+            logging.info(f"Loaded video_path from command line: {args.video_path}")
+        elif os.path.exists(video_path):
+            fish_counter.current_video_path = video_path
         
         # Khởi tạo cửa sổ chính
         window = MainWindow(fish_counter)

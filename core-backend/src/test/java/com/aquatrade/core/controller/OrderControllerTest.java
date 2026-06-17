@@ -44,6 +44,12 @@ public class OrderControllerTest {
     @MockBean
     private com.aquatrade.core.repository.UserRepository userRepository; // Cần thiết cho JwtAuthenticationFilter
 
+    @MockBean
+    private com.aquatrade.core.repository.OrderRepository orderRepository;
+
+    @MockBean
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     private OrderDto.OrderResponse mockResponse;
     private UUID orderId;
 

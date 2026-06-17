@@ -24,6 +24,7 @@ public class WalletServiceImpl implements WalletService {
 
         private final UserRepository userRepository;
         private final TransactionRepository transactionRepository;
+        private final com.aquatrade.core.repository.OrderRepository orderRepository;
 
         @Override
         public WalletDto getMyWallet() {
@@ -32,8 +33,16 @@ public class WalletServiceImpl implements WalletService {
                 User user = userRepository.findById(userId)
                                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy user"));
 
-                // Query 10 giao dịch gần nhất từ DB
-                List<Transaction> transactions = transactionRepository.findTop10ByUserIdOrderByCreatedAtDesc(userId);
+                // Lấy 10 giao dịch gần nhất
+                List<Transaction> transactions;
+                if (user.getRole().name().equals("ADMIN")) {
+                        // Nếu là Admin, xem 10 giao dịch gần nhất của TOÀN SÀN
+                        transactions = transactionRepository.findAllByOrderByCreatedAtDesc(
+                                        org.springframework.data.domain.PageRequest.of(0, 10)).getContent();
+                } else {
+                        // Nếu là User, xem của cá nhân
+                        transactions = transactionRepository.findTop10ByUserIdOrderByCreatedAtDesc(userId);
+                }
 
                 List<WalletDto.TransactionDto> txDtos = transactions.stream()
                                 .map(tx -> WalletDto.TransactionDto.builder()
@@ -45,12 +54,30 @@ public class WalletServiceImpl implements WalletService {
                                                 .type(tx.getType())
                                                 .paymentMethod(tx.getPaymentMethod())
                                                 .status(tx.getStatus())
+                                                .note(tx.getNote())
                                                 .createdAt(tx.getCreatedAt())
                                                 .build())
                                 .collect(Collectors.toList());
 
+                java.math.BigDecimal escrowBalance;
+                java.math.BigDecimal totalIncome;
+
+                if (user.getRole().name().equals("ADMIN")) {
+                        // Nếu là Admin, xem tổng toàn sàn
+                        escrowBalance = orderRepository.sumTotalPlatformEscrow();
+                        totalIncome = transactionRepository.sumTotalPlatformIncome();
+                } else {
+                        // Nếu là Buyer/Seller, xem cá nhân
+                        escrowBalance = orderRepository.sumEscrowByBuyerId(userId)
+                                        .add(orderRepository.sumEscrowBySellerId(userId));
+                        totalIncome = transactionRepository.sumTotalIncomeByUserId(userId);
+                }
+
                 return WalletDto.builder()
-                                .walletBalance(user.getWalletBalance() != null ? user.getWalletBalance() : java.math.BigDecimal.ZERO)
+                                .walletBalance(user.getWalletBalance() != null ? user.getWalletBalance()
+                                                : java.math.BigDecimal.ZERO)
+                                .escrowBalance(escrowBalance)
+                                .totalIncome(totalIncome)
                                 .userLevel(user.getRole().name())
                                 .recentTransactions(txDtos)
                                 .build();
@@ -76,6 +103,7 @@ public class WalletServiceImpl implements WalletService {
                         .type(com.aquatrade.core.domain.enums.TransactionType.TOP_UP)
                         .paymentMethod(request.getPaymentMethod())
                         .status(com.aquatrade.core.domain.enums.TransactionStatus.PENDING)
+                        .note("Nạp tiền vào ví qua " + request.getPaymentMethod())
                         .build();
         transactionRepository.save(tx);
     }
@@ -90,6 +118,7 @@ public class WalletServiceImpl implements WalletService {
                                                 .amount(tx.getAmount())
                                                 .type(tx.getType())
                                                 .status(tx.getStatus())
+                                                .note(tx.getNote())
                                                 .createdAt(tx.getCreatedAt())
                                                 .paymentMethod(tx.getPaymentMethod())
                                                 .build())
@@ -113,6 +142,7 @@ public class WalletServiceImpl implements WalletService {
 
                 tx.setStatus(com.aquatrade.core.domain.enums.TransactionStatus.SUCCESS);
                 tx.setPostBalance(newBalance);
+                tx.setNote("Nạp tiền vào ví thành công - Phương thức: " + tx.getPaymentMethod());
                 transactionRepository.save(tx);
         }
 

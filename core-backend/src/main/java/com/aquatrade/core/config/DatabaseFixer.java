@@ -27,11 +27,11 @@ public class DatabaseFixer {
                     // Xóa ràng buộc cũ
                     entityManager.createNativeQuery("ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check").executeUpdate();
                     
-                    // Thêm ràng buộc mới hỗ trợ các trạng thái PREPARING, SHIPPING, DELIVERED
+                    // Thêm ràng buộc mới hỗ trợ các trạng thái PREPARING, SHIPPING, DELIVERED, AI_VERIFIED
                     String sql = "ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN (" +
                                  "'PENDING', 'IN_VIDEO_CALL', 'COUNTING_AI', 'ESCROW_LOCKED', " +
                                  "'PENDING_ADMIN_REVIEW', 'PREPARING', 'SHIPPING', 'DELIVERED', " +
-                                 "'COMPLETED', 'DISPUTED', 'CANCELLED'))";
+                                 "'AI_VERIFIED', 'READY_TO_PAYOUT', 'COMPLETED', 'DISPUTED', 'CANCELLED'))";
                     
                     entityManager.createNativeQuery(sql).executeUpdate();
                     

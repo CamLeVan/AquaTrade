@@ -6,11 +6,12 @@ import java.util.UUID;
 
 public interface OrderService {
     OrderDto.OrderResponse createOrder(OrderDto.CreateOrderRequest request);
+    void lockEscrowAndPurchase(UUID orderId);
     OrderDto.OrderResponse getOrderById(UUID id);
     List<OrderDto.OrderResponse> getMyOrders();
     void confirmOrderQuantity(UUID id);
     void updateDigitalProof(UUID id, UUID proofId, com.aquatrade.core.dto.AIDetectionDto.DonePayload aiResult);
-    void startAiAnalysis(UUID id, String videoUrl, String batchName);
+    void startAiAnalysis(UUID id, String videoUrl, String videoPublicId, String batchName, Integer batchExpectedQuantity);
     List<OrderDto.OrderResponse> getSellerOrders(UUID sellerId);
     void completeOrder(UUID id);
     void disputeOrder(UUID orderId, String reason);

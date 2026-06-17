@@ -20,6 +20,8 @@ public class WalletDto {
         private PaymentMethod paymentMethod;
     }
     private BigDecimal walletBalance;
+    private BigDecimal escrowBalance;
+    private BigDecimal totalIncome;
     private String userLevel;
     private List<TransactionDto> recentTransactions;
 
@@ -33,6 +35,7 @@ public class WalletDto {
         private TransactionType type;
         private PaymentMethod paymentMethod;
         private TransactionStatus status;
+        private String note;
         private LocalDateTime createdAt;
     }
 }

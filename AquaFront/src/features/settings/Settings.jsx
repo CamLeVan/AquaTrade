@@ -9,12 +9,24 @@ const Settings = () => {
     const [wallet, setWallet] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // Form states for profile update
+    const [editMode, setEditMode] = useState(false);
+    const [phone, setPhone] = useState('');
+    const [address, setAddress] = useState('');
+    const [companyName, setCompanyName] = useState('');
+    const [fullName, setFullName] = useState('');
+
     useEffect(() => {
         const fetchData = async () => {
             try {
                 const userRes = await api.get('/users/me');
                 if (userRes.data.status === 'success') {
-                    setUser(userRes.data.data);
+                    const userData = userRes.data.data;
+                    setUser(userData);
+                    setPhone(userData.phoneNumber || '');
+                    setAddress(userData.address || '');
+                    setCompanyName(userData.companyName || '');
+                    setFullName(userData.fullName || '');
                 }
 
                 const walletRes = await api.get('/users/me/wallet');
@@ -31,6 +43,24 @@ const Settings = () => {
         fetchData();
     }, []);
 
+    const handleUpdateProfile = async () => {
+        try {
+            const res = await api.put('/users/profile', {
+                fullName,
+                phoneNumber: phone,
+                address,
+                companyName
+            });
+            if (res.data.status === 'success') {
+                alert('Cập nhật hồ sơ thành công!');
+                setUser(res.data.data);
+                setEditMode(false);
+            }
+        } catch (error) {
+            alert('Lỗi cập nhật: ' + (error.response?.data?.message || error.message));
+        }
+    };
+
     if (loading) {
         return (
             <div className="bg-surface text-on-surface font-display min-h-screen flex items-center justify-center">
@@ -44,6 +74,12 @@ const Settings = () => {
             <Sidebar />
             <div className="flex-1 lg:ml-64 flex flex-col min-w-0 overflow-y-auto min-h-screen">
                 {/* TopNavBar */}
+                {user?.verificationStatus !== 'VERIFIED' && user?.role !== 'ADMIN' && (
+                    <div className="bg-amber-500 text-white text-[11px] py-1 px-8 flex items-center justify-center space-x-2 animate-pulse z-50">
+                        <span className="material-icons-outlined text-sm">warning</span>
+                        <span className="font-medium">Tài khoản của bạn chưa được xác thực. Vui lòng cập nhật thông tin và gửi yêu cầu xác thực bên dưới.</span>
+                    </div>
+                )}
                 <header className="flex justify-between items-center px-8 w-full z-40 bg-white/70 backdrop-blur-md h-16 border-b border-cyan-500/10 sticky top-0">
                     <div className="flex items-center gap-4">
                         <h2 className="text-xl font-bold tracking-tight text-slate-800">Settings</h2>
@@ -86,7 +122,29 @@ const Settings = () => {
                                     <span className="text-[10px] font-bold tracking-widest uppercase text-primary mb-1 block">General Information</span>
                                     <h3 className="text-2xl font-bold tracking-tight text-slate-800">Hồ sơ cá nhân</h3>
                                 </div>
-                                <button className="text-xs font-bold uppercase tracking-widest text-primary hover:underline transition-all">Edit Profile</button>
+                                {!editMode ? (
+                                    <button
+                                        onClick={() => setEditMode(true)}
+                                        className="text-xs font-bold uppercase tracking-widest text-primary hover:underline transition-all"
+                                    >
+                                        Edit Profile
+                                    </button>
+                                ) : (
+                                    <div className="flex gap-4">
+                                        <button
+                                            onClick={() => setEditMode(false)}
+                                            className="text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-all"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            onClick={handleUpdateProfile}
+                                            className="text-xs font-bold uppercase tracking-widest text-primary hover:underline transition-all"
+                                        >
+                                            Save Changes
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                                 {/* Profile Card */}
@@ -123,25 +181,141 @@ const Settings = () => {
                                 <div className="md:col-span-2 bg-surface-container-lowest rounded-xl shadow-sm border border-outline p-8">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-8 gap-x-12">
                                         <div>
-                                            <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Tên người dùng</label>
-                                            <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent focus-within:border-primary transition-colors">{user?.username}</p>
+                                            <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Họ và tên</label>
+                                            {editMode ? (
+                                                <input
+                                                    className="w-full text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-primary/20 outline-none"
+                                                    value={fullName}
+                                                    onChange={(e) => setFullName(e.target.value)}
+                                                />
+                                            ) : (
+                                                <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.fullName}</p>
+                                            )}
                                         </div>
                                         <div>
                                             <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Email doanh nghiệp</label>
-                                            <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.email}</p>
-                                        </div>
-                                        <div>
-                                            <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Vai trò</label>
-                                            <div className="flex gap-2">
-                                                <span className="px-3 py-1 bg-primary/10 text-on-primary-container text-[11px] font-bold rounded-full border border-primary/20">{user?.role}</span>
-                                            </div>
+                                            <p className="text-sm font-semibold text-slate-800 bg-surface-container-low py-3 px-4 rounded-lg border border-transparent opacity-60 italic">{user?.email} (Không thể đổi)</p>
                                         </div>
                                         <div>
                                             <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Số điện thoại</label>
-                                            <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.phoneNumber || 'Chưa cập nhật'}</p>
+                                            {editMode ? (
+                                                <input
+                                                    className="w-full text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-primary/20 outline-none"
+                                                    value={phone}
+                                                    onChange={(e) => setPhone(e.target.value)}
+                                                />
+                                            ) : (
+                                                <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.phoneNumber || 'Chưa cập nhật'}</p>
+                                            )}
                                         </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Địa chỉ xác thực</label>
+                                            {editMode ? (
+                                                <input
+                                                    className="w-full text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-primary/20 outline-none"
+                                                    value={address}
+                                                    onChange={(e) => setAddress(e.target.value)}
+                                                />
+                                            ) : (
+                                                <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.address || 'Chưa cập nhật'}</p>
+                                            )}
+                                        </div>
+                                        {user?.role === 'SELLER' && (
+                                            <div>
+                                                <label className="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-2">Tên công ty / Trại giống</label>
+                                                {editMode ? (
+                                                    <input
+                                                        className="w-full text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-primary/20 outline-none"
+                                                        value={companyName}
+                                                        onChange={(e) => setCompanyName(e.target.value)}
+                                                        placeholder="Ví dụ: Trại cá Koi Đà Nẵng"
+                                                    />
+                                                ) : (
+                                                    <p className="text-sm font-semibold text-slate-800 bg-surface-container py-3 px-4 rounded-lg border border-transparent">{user?.companyName || 'Chưa cập nhật'}</p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
+                            </div>
+                        </section>
+
+                        {/* Section: Verification */}
+                        <section className="scroll-mt-24" id="verification">
+                            <div className="flex items-baseline justify-between mb-6">
+                                <div>
+                                    <span className="text-[10px] font-bold tracking-widest uppercase text-primary mb-1 block">Trust & Verification</span>
+                                    <h3 className="text-2xl font-bold tracking-tight text-slate-800">Xác thực tài khoản</h3>
+                                </div>
+                            </div>
+                            <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline p-8">
+                                {user?.role === 'ADMIN' ? (
+                                    <div className="flex items-center gap-6">
+                                        <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                                            <span className="material-symbols-outlined text-3xl font-icon">admin_panel_settings</span>
+                                        </div>
+                                        <div>
+                                            <h4 className="text-lg font-bold text-slate-800">Quyền hạn Quản trị viên</h4>
+                                            <p className="text-sm text-slate-500">Tài khoản Admin mặc định có độ tin cậy cao nhất. Bạn có quyền phê duyệt yêu cầu xác thực từ các thành viên khác.</p>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col md:flex-row items-center gap-8">
+                                        <div className={`w-20 h-20 rounded-full flex items-center justify-center ${user?.verificationStatus === 'VERIFIED' ? 'bg-green-100 text-green-600' :
+                                                user?.verificationStatus === 'PENDING' ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-400'
+                                            }`}>
+                                            <span className="material-symbols-outlined text-4xl font-icon" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                                {user?.verificationStatus === 'VERIFIED' ? 'verified' : 'new_releases'}
+                                            </span>
+                                        </div>
+                                        <div className="flex-1 text-center md:text-left">
+                                            <h4 className="text-lg font-bold text-slate-800 mb-2">
+                                                Trạng thái: {
+                                                    user?.verificationStatus === 'VERIFIED' ? 'Đã xác thực vĩnh viễn' :
+                                                        user?.verificationStatus === 'PENDING' ? 'Đang chờ Admin phê duyệt' : 'Chưa xác thực'
+                                                }
+                                            </h4>
+                                            <p className="text-sm text-slate-500 max-w-2xl">
+                                                {user?.verificationStatus === 'VERIFIED'
+                                                    ? 'Tài khoản của bạn đã được xác thực thành công. Bạn có thể tận hưởng đầy đủ các ưu đãi và quyền lợi ưu tiên trên hệ thống AquaTrade.'
+                                                    : user?.verificationStatus === 'PENDING'
+                                                        ? 'Yêu cầu xác thực của bạn đã được gửi đi. Đội ngũ quản trị viên đang xem xét hồ sơ của bạn' + (user.role === 'SELLER' ? ` (Công ty: ${user.companyName})` : '') + '.'
+                                                        : user.role === 'SELLER'
+                                                            ? 'Để trở thành Seller uy tín, vui lòng cập nhật đầy đủ SĐT, Địa chỉ và Tên trại giống ở phần Hồ sơ cá nhân phía trên trước khi gửi yêu cầu.'
+                                                            : 'Vui lòng cập nhật đầy đủ Số điện thoại và Địa chỉ ở phần Hồ sơ cá nhân phía trên trước khi nhấn gửi yêu cầu xác thực.'}
+                                            </p>
+                                        </div>
+                                        {user?.verificationStatus === 'UNVERIFIED' && (
+                                            <div className="flex flex-col items-center md:items-end gap-2">
+                                                {(!user.phoneNumber || !user.address || (user.role === 'SELLER' && !user.companyName)) && (
+                                                    <span className="text-[10px] font-bold text-red-500 uppercase tracking-tighter animate-bounce">
+                                                        ⚠️ Cần cập nhật hồ sơ trước
+                                                    </span>
+                                                )}
+                                                <button
+                                                    disabled={!user.phoneNumber || !user.address || (user.role === 'SELLER' && !user.companyName)}
+                                                    onClick={async () => {
+                                                        try {
+                                                            const res = await api.post('/users/request-verification');
+                                                            if (res.data.status === 'success') {
+                                                                alert('Yêu cầu xác thực đã được gửi!');
+                                                                window.location.reload();
+                                                            }
+                                                        } catch (err) {
+                                                            alert('Lỗi: ' + (err.response?.data?.message || err.message));
+                                                        }
+                                                    }}
+                                                    className={`px-6 py-3 text-white text-xs font-bold uppercase tracking-widest rounded-lg transition-all active:scale-95 whitespace-nowrap ${(!user.phoneNumber || !user.address || (user.role === 'SELLER' && !user.companyName))
+                                                            ? 'bg-slate-300 cursor-not-allowed opacity-50'
+                                                            : 'bg-primary hover:shadow-lg hover:shadow-primary/20'
+                                                        }`}
+                                                >
+                                                    Gửi yêu cầu xác thực
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         </section>
 

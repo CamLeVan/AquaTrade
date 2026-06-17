@@ -28,5 +28,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.listing.seller.id = :sellerId AND o.status = com.aquatrade.core.domain.enums.OrderStatus.COMPLETED")
     BigDecimal sumRevenueBySellerId(@Param("sellerId") UUID sellerId);
 
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.buyer.id = :userId AND o.status NOT IN (com.aquatrade.core.domain.enums.OrderStatus.COMPLETED, com.aquatrade.core.domain.enums.OrderStatus.CANCELLED)")
+    BigDecimal sumEscrowByBuyerId(@Param("userId") UUID userId);
+
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.listing.seller.id = :userId AND o.status NOT IN (com.aquatrade.core.domain.enums.OrderStatus.COMPLETED, com.aquatrade.core.domain.enums.OrderStatus.CANCELLED)")
+    BigDecimal sumEscrowBySellerId(@Param("userId") UUID userId);
+
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status NOT IN (com.aquatrade.core.domain.enums.OrderStatus.COMPLETED, com.aquatrade.core.domain.enums.OrderStatus.CANCELLED)")
+    BigDecimal sumTotalPlatformEscrow();
+
     boolean existsByListingId(UUID listingId);
 }

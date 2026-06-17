@@ -16,8 +16,10 @@ public class UserDto {
     private String phoneNumber;
     private String avatarUrl;
     private String companyName;
+    private String address;
     private Role role;
     private UserStatus status;
+    private com.aquatrade.core.domain.enums.VerificationStatus verificationStatus;
     private java.math.BigDecimal walletBalance;
     private LocalDateTime createdAt;
 }

@@ -1,19 +1,39 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
 import api from '../../services/api';
+import realtimeClient from '../../services/realtimeClient';
+import { notify } from '../../utils/toast';
+
+const mapChatMessage = (message, currentUserId) => {
+    const timestamp = message.timestamp || message.createdAt || new Date().toISOString();
+    const messageId = message.messageId || `${message.senderId || 'unknown'}-${timestamp}-${message.content || ''}`;
+
+    return {
+        id: messageId,
+        messageId,
+        role: message.senderId === currentUserId ? 'user' : 'partner',
+        content: message.content,
+        time: new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        senderName: message.senderName
+    };
+};
 
 const AIChat = () => {
     const [searchParams] = useSearchParams();
     const promptParam = searchParams.get('prompt');
     
-    const [messages, setMessages] = useState([
-        { id: 1, role: 'assistant', content: 'Chào bạn! Tôi là chuyên gia phân tích thị trường AquaTrade. Tôi có thể giúp gì cho chiến lược kinh doanh của bạn hôm nay?', time: '12:30 PM' }
-    ]);
+    const location = useLocation();
+    const { partnerId, partnerName, orderId } = location.state || {};
+    
+    const [messages, setMessages] = useState([]);
     const [inputValue, setInputValue] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [user, setUser] = useState(null);
 
+    const isP2P = !!orderId;
+
+    // Tải thông tin user hiện tại
     useEffect(() => {
         const fetchUser = async () => {
             try {
@@ -24,15 +44,75 @@ const AIChat = () => {
         fetchUser();
     }, []);
 
-    // Xử lý khi có prompt từ trang khác chuyển sang
+    // Tải lịch sử chat
+    const fetchHistory = async () => {
+        if (!orderId) return;
+        try {
+            const res = await api.get(`/chat/${orderId}/history`);
+            if (res.data.status === 'success') {
+                const history = res.data.data.map(m => mapChatMessage(m, user?.id));
+                setMessages(history);
+            }
+        } catch (error) {
+            console.error('Lỗi tải lịch sử chat:', error);
+        }
+    };
+
+    // Khởi tạo mặc định nếu không phải P2P
     useEffect(() => {
-        if (promptParam && messages.length === 1) {
+        if (!isP2P) {
+            setMessages([
+                { id: 1, role: 'assistant', content: 'Chào bạn! Tôi là chuyên gia phân tích thị trường AquaTrade. Tôi có thể giúp gì cho chiến lược kinh doanh của bạn hôm nay?', time: '12:30 PM' }
+            ]);
+        } else {
+            fetchHistory();
+            // Polling mỗi 3 giây
+        }
+    }, [isP2P, orderId, user?.id]);
+
+    useEffect(() => {
+        if (!isP2P || !orderId || !user?.id) return;
+
+        return realtimeClient.subscribeOrder(orderId, (event) => {
+            if (event.eventType !== 'CHAT_MESSAGE_CREATED') return;
+
+            const nextMessage = mapChatMessage(event.payload || {}, user.id);
+            setMessages(prev => {
+                const alreadyExists = prev.some(msg => (
+                    msg.messageId === nextMessage.messageId || msg.id === nextMessage.id
+                ));
+                return alreadyExists ? prev : [...prev, nextMessage];
+            });
+        });
+    }, [isP2P, orderId, user?.id]);
+
+    // Xử lý khi có prompt từ trang khác chuyển sang (AI Chat)
+    useEffect(() => {
+        if (promptParam && !isP2P && messages.length === 1) {
             handleSend(promptParam);
         }
-    }, [promptParam]);
+    }, [promptParam, isP2P]);
 
     const handleSend = async (text = inputValue) => {
         if (!text.trim()) return;
+
+        if (isP2P) {
+            // Gửi tin nhắn P2P qua API (vì socket chưa cấu hình ở FE)
+            // Lưu ý: Backend dùng @MessageMapping, nhưng ta có thể tạo thêm API gửi tin nhắn nhanh
+            // Hoặc sử dụng WebSocket thô. Để ổn định nhất ta dùng API tạm thời.
+            try {
+                // Tạm thời dùng REST API gửi tin (Cần bổ sung ở Backend)
+                await api.post(`/chat/${orderId}/send-api`, {
+                    content: text,
+                    messageType: 'CHAT'
+                });
+                setInputValue('');
+                fetchHistory(); // Cập nhật ngay
+            } catch (error) {
+                notify.error('Lỗi gửi tin nhắn');
+            }
+            return;
+        }
 
         const userMsg = {
             id: Date.now(),
@@ -97,10 +177,14 @@ const AIChat = () => {
             <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-900 lg:ml-64 w-full">
                 <header className="h-16 bg-white dark:bg-slate-900 border-b border-primary/5 flex items-center justify-between px-6 shrink-0 z-10">
                     <div className="flex items-center">
-                        <h2 className="text-lg font-bold mr-4 uppercase tracking-tighter">AI Business Intelligence</h2>
+                        <h2 className="text-lg font-bold mr-4 uppercase tracking-tighter">
+                            {isP2P ? `Chat với ${partnerName}` : 'AI Business Intelligence'}
+                        </h2>
                         <div className="flex items-center space-x-2 px-3 py-1 bg-[#13ecc8]/10 rounded-full">
                             <span className="w-2 h-2 bg-[#13ecc8] rounded-full animate-pulse"></span>
-                            <span className="text-[10px] font-bold text-[#00bda0] uppercase tracking-wider">Live Analysis</span>
+                            <span className="text-[10px] font-bold text-[#00bda0] uppercase tracking-wider">
+                                {isP2P ? 'Secure Channel' : 'Live Analysis'}
+                            </span>
                         </div>
                     </div>
                     <div className="flex items-center space-x-6">
@@ -121,6 +205,11 @@ const AIChat = () => {
                                 {msg.role === 'assistant' && (
                                     <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center shrink-0 border border-primary/20">
                                         <span className="material-icons-outlined text-[#13ecc8] text-sm">smart_toy</span>
+                                    </div>
+                                )}
+                                {msg.role === 'partner' && (
+                                    <div className="w-8 h-8 rounded-full bg-cyan-100 flex items-center justify-center shrink-0 border border-cyan-200">
+                                        <span className="text-[10px] font-black text-cyan-600 uppercase">{partnerName?.[0]}</span>
                                     </div>
                                 )}
                                 <div className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>

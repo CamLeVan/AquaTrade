@@ -2,6 +2,8 @@ package com.aquatrade.core.dto;
 
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -17,6 +19,8 @@ public class ChatDto {
 
     @Data
     @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class ChatMessage {
         // [v2] chatId bỏ — dùng orderId làm room WebSocket
         private String senderId;       // UUID người gửi

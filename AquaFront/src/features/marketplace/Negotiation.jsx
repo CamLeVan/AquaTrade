@@ -8,7 +8,8 @@ const Negotiation = () => {
     const listingId = searchParams.get('id');
     const [listing, setListing] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [message, setMessage] = useState('');
+    const [inputValue, setInputValue] = useState('');
+    const [messages, setMessages] = useState([]);
 
     useEffect(() => {
         const fetchListing = async () => {
@@ -19,7 +20,17 @@ const Negotiation = () => {
             try {
                 const response = await api.get(`/listings/${listingId}`);
                 if (response.data.status === 'success') {
-                    setListing(response.data.data);
+                    const data = response.data.data;
+                    setListing(data);
+                    // Khởi tạo tin nhắn chào hỏi từ Seller
+                    setMessages([
+                        {
+                            id: 1,
+                            role: 'seller',
+                            content: `Chào bạn! Tôi là ${data.sellerName || 'người bán'}. Lô ${data.species} này rất đẹp, bạn cần bao nhiêu con?`,
+                            time: 'Vừa xong'
+                        }
+                    ]);
                 }
             } catch (error) {
                 console.error('Lỗi khi tải thông tin thương thảo:', error);
@@ -29,6 +40,44 @@ const Negotiation = () => {
         };
         fetchListing();
     }, [listingId]);
+
+    const handleSendMessage = (text = inputValue) => {
+        if (!text.trim()) return;
+
+        const userMsg = {
+            id: Date.now(),
+            role: 'buyer',
+            content: text,
+            time: 'Vừa xong'
+        };
+
+        setMessages(prev => [...prev, userMsg]);
+        setInputValue('');
+
+        // Giả lập phản hồi từ Seller sau 1.5s
+        setTimeout(() => {
+            const responses = [
+                "Chào bạn, giá đó mình chưa bớt được nhiều đâu, nhưng nếu bạn lấy số lượng lớn mình sẽ cân nhắc.",
+                "Hàng này mình cam kết chuẩn loại 1, bạn yên tâm nhé.",
+                "Bạn muốn giao hàng về khu vực nào nhỉ?",
+                "Giá mình đưa ra là đã bao gồm phí vận chuyển tận nơi rồi đó.",
+                "Được rồi, mình đồng ý với mức giá bạn đề nghị. Bạn chốt đơn luôn nhé?"
+            ];
+            const randomMsg = {
+                id: Date.now() + 1,
+                role: 'seller',
+                content: responses[Math.floor(Math.random() * responses.length)],
+                time: 'Vừa xong'
+            };
+            setMessages(prev => [...prev, randomMsg]);
+        }, 1500);
+    };
+
+    const handleBargain = () => {
+        const bargainPrice = Math.floor(listing.pricePerFish * 0.95);
+        const text = `Tôi muốn mặc cả giá xuống còn ${bargainPrice.toLocaleString()}đ/con được không?`;
+        setInputValue(text);
+    };
 
     if (loading) return <div className="flex h-screen items-center justify-center bg-white"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary"></div></div>;
     
@@ -44,7 +93,7 @@ const Negotiation = () => {
         <div className="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen">
             <Sidebar />
 
-            <main className="lg:ml-64 w-full max-w-full p-6 h-screen pb-24 flex flex-col">
+            <main className="lg:ml-64 flex-1 p-6 h-screen pb-32 flex flex-col overflow-hidden">
                 <div className="grid grid-cols-12 gap-6 h-full">
                     {/* Left Column: Product Analysis */}
                     <div className="col-span-12 lg:col-span-7 flex flex-col gap-6 overflow-y-auto custom-scrollbar pr-2 h-full">
@@ -162,61 +211,86 @@ const Negotiation = () => {
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <button className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                    <span className="material-icons text-xl">videocam</span>
+                                <button className="w-9 h-9 rounded-full flex items-center justify-center text-primary bg-primary/10 hover:bg-primary/20 transition-all shadow-sm" title="Gọi điện">
+                                    <span className="material-symbols-outlined text-xl">call</span>
                                 </button>
-                                <button className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                    <span className="material-icons text-xl">info</span>
+                                <button className="w-9 h-9 rounded-full flex items-center justify-center text-cyan-600 bg-cyan-50 hover:bg-cyan-100 transition-all shadow-sm" title="Gọi Video">
+                                    <span className="material-symbols-outlined text-xl">videocam</span>
+                                </button>
+                                <button className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 bg-slate-100 hover:bg-slate-200 transition-all shadow-sm" title="Thông tin">
+                                    <span className="material-symbols-outlined text-xl">info</span>
                                 </button>
                             </div>
                         </div>
 
                         {/* Messages Stream */}
-                        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6 custom-scrollbar">
-                            <div className="flex justify-center">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 py-1 bg-slate-50 dark:bg-slate-800 rounded-full">Bắt đầu trò chuyện</span>
+                        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4 custom-scrollbar bg-slate-50/20">
+                            <div className="flex justify-center mb-2">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">Giao dịch được bảo vệ bởi AquaTrade AI</span>
                             </div>
 
-                            {/* Message Seller */}
-                            <div className="flex items-start gap-3">
-                                <div className="w-8 h-8 rounded-full bg-slate-100 flex-shrink-0 flex items-center justify-center border border-slate-200">
-                                    <span className="material-icons text-slate-400 text-xs">person</span>
-                                </div>
-                                <div className="flex flex-col gap-1 max-w-[80%]">
-                                    <div className="bg-slate-100 dark:bg-slate-800 p-3 rounded-tr-xl rounded-b-xl">
-                                        <p className="text-sm text-slate-700 dark:text-slate-300">Chào bạn! Tôi là {listing.sellerName || 'người bán'}. Lô {listing.species} này rất đẹp, bạn cần bao nhiêu con?</p>
+                            {messages.map((msg) => (
+                                <div key={msg.id} className={`flex items-start gap-3 ${msg.role === 'buyer' ? 'flex-row-reverse' : ''}`}>
+                                    <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center border ${
+                                        msg.role === 'buyer' ? 'bg-slate-900 border-slate-700' : 'bg-slate-100 border-slate-200 dark:bg-slate-800'
+                                    }`}>
+                                        <span className={`material-icons text-xs ${msg.role === 'buyer' ? 'text-primary' : 'text-slate-400'}`}>
+                                            {msg.role === 'buyer' ? 'person' : 'storefront'}
+                                        </span>
                                     </div>
-                                    <span className="text-[10px] text-slate-400 ml-1">Vừa xong</span>
+                                    <div className={`flex flex-col gap-1 max-w-[80%] ${msg.role === 'buyer' ? 'items-end' : ''}`}>
+                                        <div className={`p-3 rounded-2xl shadow-sm ${
+                                            msg.role === 'buyer' 
+                                            ? 'bg-slate-900 text-white rounded-tr-none' 
+                                            : 'bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-tl-none'
+                                        }`}>
+                                            <p className="text-sm leading-relaxed">{msg.content}</p>
+                                        </div>
+                                        <span className="text-[9px] text-slate-400 font-bold uppercase px-1">{msg.time}</span>
+                                    </div>
                                 </div>
-                            </div>
+                            ))}
                         </div>
 
                         {/* Chat Input Area */}
                         <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
                             <div className="flex gap-2 mb-3">
-                                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-full text-primary hover:bg-primary/20 transition-all">
+                                <button 
+                                    onClick={() => setInputValue("Sản phẩm này còn nhiều không bạn?")}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-full text-primary hover:bg-primary/20 transition-all"
+                                >
                                     <span className="material-icons text-xs">auto_awesome</span>
                                     <span className="text-[10px] font-bold uppercase tracking-tighter">AI Gợi ý</span>
                                 </button>
-                                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-300 transition-all">
+                                <button 
+                                    onClick={handleBargain}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-300 transition-all"
+                                >
                                     <span className="material-icons text-xs">request_quote</span>
                                     <span className="text-[10px] font-bold uppercase tracking-tighter">Mặc cả giá</span>
                                 </button>
                             </div>
-                            <div className="relative">
-                                <textarea 
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm focus:ring-primary focus:border-primary placeholder:text-slate-400 resize-none shadow-sm outline-none" 
-                                    placeholder="Nhập tin nhắn..." 
-                                    rows="2"
-                                    value={message}
-                                    onChange={(e) => setMessage(e.target.value)}
-                                ></textarea>
-                                <div className="absolute right-3 bottom-3 flex items-center gap-2">
-                                    <button className="text-slate-400 hover:text-primary"><span className="material-icons text-xl">attach_file</span></button>
-                                    <button className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-background-dark shadow-md hover:scale-105 transition-transform">
-                                        <span className="material-icons">send</span>
+                            <div className="flex items-end gap-2">
+                                <div className="relative flex-1">
+                                    <textarea 
+                                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm focus:ring-primary focus:border-primary placeholder:text-slate-400 resize-none shadow-sm outline-none pr-10" 
+                                        placeholder="Nhập tin nhắn..." 
+                                        rows="2"
+                                        value={inputValue}
+                                        onChange={(e) => setInputValue(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
+                                    ></textarea>
+                                    <button className="absolute right-3 bottom-3 text-slate-400 hover:text-primary">
+                                        <span className="material-symbols-outlined text-xl">attach_file</span>
                                     </button>
                                 </div>
+                                <button 
+                                    onClick={() => handleSendMessage()}
+                                    className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center text-slate-900 shadow-lg hover:scale-105 transition-all shrink-0 mb-0.5"
+                                    title="Gửi tin nhắn"
+                                >
+                                    <span className="material-symbols-outlined font-bold">send</span>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -224,7 +298,7 @@ const Negotiation = () => {
             </main>
 
             {/* Global Negotiation Footer */}
-            <div className="fixed bottom-0 lg:left-64 left-0 w-[calc(100%-16rem)] max-lg:w-full bg-background-dark text-white py-3 px-6 flex items-center justify-between z-[60] border-t border-slate-800">
+            <div className="fixed bottom-0 lg:left-64 left-0 right-0 bg-background-dark text-white py-3 px-6 flex items-center justify-between z-[60] border-t border-slate-800">
                 <div className="flex items-center gap-8">
                     <div className="flex flex-col">
                         <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Sản phẩm đang chọn</span>

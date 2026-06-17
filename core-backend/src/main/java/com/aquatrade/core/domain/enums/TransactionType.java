@@ -9,6 +9,6 @@ public enum TransactionType {
     ORDER_PAYOUT,
     SELL_PAYOUT,
     DISPUTE_REFUND,
-    PLATFORM_COMMISSION
-    
+    PLATFORM_COMMISSION,
+    CANCELLED
 }

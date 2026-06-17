@@ -362,12 +362,15 @@ class MainWindow(QMainWindow):
             self.showMaximized()
             logging.info("MainWindow initialized")
             
-            self.showMaximized()
-            logging.info("MainWindow initialized")
-            
             self.elapsed_time = 0
             self.showing_final_result = False
             self.current_fai_display = 0.0 # Biến giữ giá trị FAI đang hiển thị (để làm hiệu ứng mượt)
+            
+            # Tự động tải video và bắt đầu đếm nếu được truyền tham số từ CLI (hỗ trợ cả local file và remote URL)
+            video_cli = getattr(self.fish_counter, 'current_video_path', None)
+            if video_cli and (video_cli.startswith('http://') or video_cli.startswith('https://') or os.path.exists(video_cli)):
+                self.selected_video_path = video_cli
+                QTimer.singleShot(1000, self.start_counting)
         except Exception as e:
             logging.error(f"Error initializing MainWindow: {e}")
             QMessageBox.critical(self, "Error", f"Failed to initialize: {str(e)}")
@@ -437,7 +440,8 @@ class MainWindow(QMainWindow):
         
         self.camera_label = QLabel("No Video Feed")
         self.camera_label.setAlignment(Qt.AlignCenter)
-        self.camera_label.setMinimumSize(800, 600)
+        self.camera_label.setMinimumSize(400, 300)
+        self.camera_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.camera_label.setStyleSheet("color: #555; font-size: 18px;")
         video_layout.addWidget(self.camera_label)
         left_layout.addWidget(video_frame, stretch=3)
@@ -671,7 +675,7 @@ class MainWindow(QMainWindow):
             # Use selected video or default
             video_to_use = self.selected_video_path
             
-            success = self.fish_counter.start_counting(video_to_use)
+            success = self.fish_counter.start_counting(video_to_use, order_id=getattr(self.fish_counter, 'current_order_id', None))
             
             if not success:
                 QMessageBox.warning(self, "Lỗi", "Không thể mở video. Vui lòng chọn file video hợp lệ.")
@@ -890,12 +894,33 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage(f"Đã lưu: {final_count} cá")
         except Exception as e:
             logging.error(f"Error auto-saving: {e}")
-        
-        # Custom styled message box
-        msg_text = f"Đã đếm xong!\n\nSố lượng: {final_count} con\nTổng khối lượng: {final_biomass_stat:.1f}g"
+            
+        # Hiện bảng thông báo (Code sẽ bị block ở đây cho đến khi user bấm OK)
+        msg_text = f"Đã đếm xong!\n\nSố lượng: {final_count} con\nTổng khối lượng: {final_biomass_stat:.1f}g\n\nKết quả đã tự động được gửi và đồng bộ lên Web AquaTrade."
         self.show_styled_message("Hoàn Thành", msg_text, "info")
         
+        # SAU KHI USER BẤM OK -> ĐỢI 3 GIÂY RỒI TỰ ĐÓNG ĐỂ VỀ WEB
+        if getattr(self.fish_counter, 'current_order_id', None):
+            logging.info("PyQt5 GUI will auto-close in 3 seconds to return to Web...")
+            self.statusBar().showMessage(f"Đã xác nhận kết quả. Tự động về Web sau 3s...")
+            # Dùng QTimer để đợi 3s rồi gọi lệnh tắt và chuyển focus sang Web
+            QTimer.singleShot(3000, self.return_to_browser)
+            
         self.detail_button.setEnabled(True)
+        
+    def return_to_browser(self):
+        """Đóng cửa sổ và tự động chuyển focus về lại trình duyệt Web (Chrome)"""
+        try:
+            import subprocess
+            import platform
+            if platform.system() == 'Darwin':
+                # Mô phỏng phím tắt Cmd + Tab để quay lại chính xác ứng dụng vừa dùng trước đó (Trình duyệt)
+                applescript = 'tell application "System Events" to key code 48 using {command down}'
+                subprocess.run(['osascript', '-e', applescript], check=False)
+        except Exception as e:
+            logging.error(f"Failed to switch focus to browser: {e}")
+            
+        self.close()
         
         # --- RE-ENABLE CONTROLS ---
         self.start_button.setEnabled(True)
@@ -912,6 +937,18 @@ class MainWindow(QMainWindow):
         
         avg = biomass / count if count > 0 else 0
         self.card_avg_weight.set_value(f"{avg:.1f}")
+        
+    def check_close_signal(self):
+        order_id = getattr(self.fish_counter, 'current_order_id', None)
+        if order_id:
+            flag_path = os.path.join("data", "outputs", f"close_{order_id}.flag")
+            if os.path.exists(flag_path):
+                logging.info("Received close signal from Web. Closing PyQt5 GUI...")
+                try:
+                    os.remove(flag_path)
+                except Exception:
+                    pass
+                self.close()
 
     def display_image(self, img):
         try:

@@ -83,6 +83,40 @@ const Checkout = () => {
         }
     };
 
+    const handlePrecheckOrder = async () => {
+        if (items.length === 0 || !user) return;
+        
+        if (user.role === 'ADMIN') {
+            notify.error('Tài khoản Admin không có quyền thực hiện đặt hàng. Vui lòng sử dụng tài khoản Buyer hoặc Seller.');
+            return;
+        }
+
+        setProcessing(true);
+        try {
+            const mainItem = items[0];
+            const response = await api.post('/orders', {
+                listingId: mainItem.id,
+                quantity: mainItem.quantity,
+                shippingAddress: address,
+                isPrecheckOnly: true
+            });
+
+            if (response.data.status === 'success') {
+                if (!productId) {
+                    const userData = JSON.parse(localStorage.getItem('user'));
+                    const cartKey = userData?.userId ? `cart_${userData.userId}` : 'cart_guest';
+                    localStorage.removeItem(cartKey);
+                }
+                notify.success('Đã gửi yêu cầu đếm AI đến người bán thành công! Chưa trừ tiền trong ví.');
+                navigate('/orders');
+            }
+        } catch (error) {
+            notify.error(error.response?.data?.message || 'Có lỗi xảy ra.');
+        } finally {
+            setProcessing(false);
+        }
+    };
+
     const handlePlaceOrder = async () => {
         if (items.length === 0 || !user) return;
         
@@ -102,8 +136,6 @@ const Checkout = () => {
 
         setProcessing(true);
         try {
-            // MVP: Đặt từng đơn cho từng sản phẩm trong checkout (hoặc bạn có thể gộp tùy Backend)
-            // Ở đây tôi xử lý cho sản phẩm đầu tiên hoặc loop nếu cần.
             const mainItem = items[0];
             const response = await api.post('/orders', {
                 listingId: mainItem.id,
@@ -290,13 +322,24 @@ const Checkout = () => {
                                                 <span className="text-xs font-black uppercase tracking-widest text-slate-900">Tổng thanh toán</span>
                                                 <span className="text-2xl font-black text-slate-900 tracking-tighter">{total.toLocaleString()}đ</span>
                                             </div>
-                                            <button 
-                                                onClick={handlePlaceOrder}
-                                                disabled={processing}
-                                                className="w-full bg-primary hover:bg-primary-fixed-dim text-on-primary font-black py-4 rounded-lg uppercase tracking-widest text-xs transition-all active:scale-95 shadow-lg shadow-primary/20 disabled:opacity-50"
-                                            >
-                                                {processing ? 'Đang xử lý...' : 'Thanh Toán Ngay'}
-                                            </button>
+                                            <div className="space-y-3">
+                                                <button 
+                                                    onClick={handlePrecheckOrder}
+                                                    disabled={processing}
+                                                    className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 text-white font-black py-4 rounded-xl uppercase tracking-widest text-xs transition-all active:scale-95 shadow-lg shadow-cyan-500/30 flex items-center justify-center gap-2 disabled:opacity-50"
+                                                >
+                                                    <span className="material-symbols-outlined text-base">radar</span>
+                                                    Yêu cầu đếm AI trước (Chưa trừ tiền)
+                                                </button>
+                                                <button 
+                                                    onClick={handlePlaceOrder}
+                                                    disabled={processing}
+                                                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-4 rounded-xl uppercase tracking-widest text-xs transition-all active:scale-95 shadow-lg shadow-slate-900/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                                                >
+                                                    <span className="material-symbols-outlined text-base">lock</span>
+                                                    Thanh Toán Ngay & Khóa Escrow
+                                                </button>
+                                            </div>
                                             <p className="text-[9px] text-center text-slate-400 mt-4 leading-relaxed px-4">
                                                 Tiền sẽ được khóa trong hệ thống Escrow và chỉ chuyển cho người bán khi bạn xác nhận đã nhận hàng thành công.
                                             </p>

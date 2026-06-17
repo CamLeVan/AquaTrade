@@ -44,16 +44,24 @@ public class AdminDto {
         private String role;
         private String avatarUrl;
         private UserStatus status;
+        private com.aquatrade.core.domain.enums.VerificationStatus verificationStatus;
+        private String phoneNumber;
+        private String address;
+        private String companyName;
         private LocalDateTime createdAt;
 
         public UserSummary() {}
-        public UserSummary(UUID id, String fullName, String email, String role, String avatarUrl, UserStatus status, LocalDateTime createdAt) {
+        public UserSummary(UUID id, String fullName, String email, String role, String avatarUrl, UserStatus status, com.aquatrade.core.domain.enums.VerificationStatus verificationStatus, String phoneNumber, String address, String companyName, LocalDateTime createdAt) {
             this.id = id;
             this.fullName = fullName;
             this.email = email;
             this.role = role;
             this.avatarUrl = avatarUrl;
             this.status = status;
+            this.verificationStatus = verificationStatus;
+            this.phoneNumber = phoneNumber;
+            this.address = address;
+            this.companyName = companyName;
             this.createdAt = createdAt;
         }
         public UUID getId() { return id; }
@@ -68,6 +76,14 @@ public class AdminDto {
         public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
         public UserStatus getStatus() { return status; }
         public void setStatus(UserStatus status) { this.status = status; }
+        public com.aquatrade.core.domain.enums.VerificationStatus getVerificationStatus() { return verificationStatus; }
+        public void setVerificationStatus(com.aquatrade.core.domain.enums.VerificationStatus status) { this.verificationStatus = status; }
+        public String getPhoneNumber() { return phoneNumber; }
+        public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+        public String getAddress() { return address; }
+        public void setAddress(String address) { this.address = address; }
+        public String getCompanyName() { return companyName; }
+        public void setCompanyName(String companyName) { this.companyName = companyName; }
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     }
@@ -142,10 +158,11 @@ public class AdminDto {
         private long activeListings;
         private long totalListings;
         private long pendingListings;
+        private long pendingVerifications;
         private List<DailyStat> dailyStats;
 
         public SystemStatsSummary() {}
-        public SystemStatsSummary(BigDecimal totalRevenue, long totalUsers, long openDisputes, double aiAccuracy, long activeListings, long totalListings, long pendingListings, List<DailyStat> dailyStats) {
+        public SystemStatsSummary(BigDecimal totalRevenue, long totalUsers, long openDisputes, double aiAccuracy, long activeListings, long totalListings, long pendingListings, long pendingVerifications, List<DailyStat> dailyStats) {
             this.totalRevenue = totalRevenue;
             this.totalUsers = totalUsers;
             this.openDisputes = openDisputes;
@@ -153,6 +170,7 @@ public class AdminDto {
             this.activeListings = activeListings;
             this.totalListings = totalListings;
             this.pendingListings = pendingListings;
+            this.pendingVerifications = pendingVerifications;
             this.dailyStats = dailyStats;
         }
         public BigDecimal getTotalRevenue() { return totalRevenue; }
@@ -169,6 +187,8 @@ public class AdminDto {
         public void setTotalListings(long totalListings) { this.totalListings = totalListings; }
         public long getPendingListings() { return pendingListings; }
         public void setPendingListings(long pendingListings) { this.pendingListings = pendingListings; }
+        public long getPendingVerifications() { return pendingVerifications; }
+        public void setPendingVerifications(long pendingVerifications) { this.pendingVerifications = pendingVerifications; }
         public List<DailyStat> getDailyStats() { return dailyStats; }
         public void setDailyStats(List<DailyStat> dailyStats) { this.dailyStats = dailyStats; }
     }

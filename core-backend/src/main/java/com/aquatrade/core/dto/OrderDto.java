@@ -23,6 +23,8 @@ public class OrderDto {
         @jakarta.validation.constraints.NotNull(message = "Phải nhập số lượng muốn mua")
         @jakarta.validation.constraints.Positive(message = "Số lượng mua phải lớn hơn 0")
         private Integer quantity;
+
+        private Boolean isPrecheckOnly;
     }
 
     @Data
@@ -35,6 +37,10 @@ public class OrderDto {
     public static class StartAiRequest {
         @jakarta.validation.constraints.NotBlank(message = "Video URL không được để trống")
         private String videoUrl;
+
+        private String videoPublicId;
+
+        private Integer batchExpectedQuantity;
         
         private String batchName; // VD: "Thùng 1", "Mẻ 2"
     }
@@ -48,7 +54,9 @@ public class OrderDto {
         private String listingTitle;
         private String listingThumbnailUrl;
         private String buyerName;
+        private String buyerId;
         private String sellerName;
+        private String sellerId;
         private BigDecimal unitPriceAtPurchase;
 
         // [THỐNG NHẤT v2] Số CON cá — không phải kg. FE gốc gọi là "weight" → đổi thành finalQuantity
@@ -60,6 +68,18 @@ public class OrderDto {
 
         // [FIX] Hỗ trợ danh sách Bằng chứng số cho Đếm AI Hai Chiều
         private java.util.List<DigitalProofSummary> proofs;
+        private Integer aiExpectedQuantity;
+        private Integer aiTolerancePercent;
+        private Integer sellerAiTotalCount;
+        private Integer sellerAiSuccessfulBatchCount;
+        private Integer sellerAiProgressPercent;
+        private Integer sellerAiDiscrepancyPercent;
+        private String sellerAiVerificationStatus;
+        private Integer buyerAiTotalCount;
+        private Integer buyerAiSuccessfulBatchCount;
+        private Integer buyerAiProgressPercent;
+        private Integer buyerAiDiscrepancyPercent;
+        private String buyerAiVerificationStatus;
 
         // [THÊM MỚI] Thông tin khiếu nại
         private String disputeReason;
@@ -78,9 +98,13 @@ public class OrderDto {
         private String id;
         private String proofRole;           // "SELLER" hoặc "BUYER"
         private String batchName;           // "Thùng 1", "Mẻ 2"
+        private Integer batchIndex;
+        private Integer batchExpectedQuantity;
         private Integer aiFishCount;
         private String status;
         private String errorMessage;
+        private String videoUrl;
+        private String videoPublicId;
         private String aiImageUrl;
         private String proofHash;           // SHA-256 chống giả mạo (hiển thị 8 ký tự đầu)
         private LocalDateTime createdAt;

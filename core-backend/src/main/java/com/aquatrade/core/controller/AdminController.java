@@ -45,6 +45,15 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("User status updated"));
     }
 
+    @PutMapping("/users/{userId}/verify")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<String>> verifyUser(@PathVariable String userId,
+                                                        @RequestParam boolean approved) {
+        adminService.verifyUser(userId, approved);
+        String msg = approved ? "Đã phê duyệt xác thực người dùng" : "Đã từ chối xác thực người dùng";
+        return ResponseEntity.ok(ApiResponse.success(msg));
+    }
+
     // ---------- Orders ----------
     @GetMapping("/orders")
     @PreAuthorize("hasRole('ADMIN')")

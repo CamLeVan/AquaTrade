@@ -5,7 +5,9 @@ import com.aquatrade.core.dto.response.ApiResponse;
 import com.aquatrade.core.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -19,13 +21,30 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @GetMapping("/fix-db")
+    public ResponseEntity<String> fixDb() {
+        try {
+            jdbcTemplate.execute("ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check");
+            jdbcTemplate.execute("ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check1");
+            return ResponseEntity.ok("Dropped successfully!");
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Error: " + e.getMessage());
+        }
+    }
+    
     private final com.aquatrade.core.repository.OrderRepository orderRepository;
 
-    @GetMapping("/all")
+    @GetMapping("/escrow-details")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<List<OrderDto.OrderResponse>>> getAllOrders() {
+    public ResponseEntity<ApiResponse<List<OrderDto.OrderResponse>>> getEscrowDetails() {
         return ResponseEntity.ok(ApiResponse.success(
                 orderRepository.findAll().stream()
+                        .filter(o -> o.getStatus() != com.aquatrade.core.domain.enums.OrderStatus.COMPLETED 
+                                  && o.getStatus() != com.aquatrade.core.domain.enums.OrderStatus.CANCELLED)
                         .map(order -> OrderDto.OrderResponse.builder()
                                 .id(order.getId().toString())
                                 .listingTitle(order.getListing().getTitle())
@@ -45,7 +64,14 @@ public class OrderController {
     public ResponseEntity<ApiResponse<OrderDto.OrderResponse>> createOrder(
             @Valid @RequestBody OrderDto.CreateOrderRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-                orderService.createOrder(request), "Khởi tạo Order và khóa ví Escrow thành công"));
+                orderService.createOrder(request), "Khởi tạo Order thành công"));
+    }
+
+    @PostMapping("/{id}/lock-escrow")
+    @PreAuthorize("hasRole('BUYER')")
+    public ResponseEntity<ApiResponse<String>> lockEscrowAndPurchase(@PathVariable String id) {
+        orderService.lockEscrowAndPurchase(UUID.fromString(id));
+        return ResponseEntity.ok(ApiResponse.success("Đã khóa ví Escrow và xác nhận mua đơn hàng thành công!"));
     }
 
     @GetMapping("/{id}")
@@ -82,7 +108,8 @@ public class OrderController {
     public ResponseEntity<ApiResponse<String>> startAiAnalysis(
             @PathVariable String id,
             @Valid @RequestBody OrderDto.StartAiRequest request) {
-        orderService.startAiAnalysis(UUID.fromString(id), request.getVideoUrl(), request.getBatchName());
+        orderService.startAiAnalysis(UUID.fromString(id), request.getVideoUrl(), request.getVideoPublicId(),
+                request.getBatchName(), request.getBatchExpectedQuantity());
         return ResponseEntity.ok(ApiResponse.success("Đã gửi yêu cầu kiểm định sang bộ phận AI."));
     }
 

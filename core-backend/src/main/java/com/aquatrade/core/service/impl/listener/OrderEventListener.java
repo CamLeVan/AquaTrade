@@ -35,47 +35,9 @@ public class OrderEventListener {
     @Transactional
     public void handleOrderCompleted(OrderCompletedEvent event) {
         Order order = event.getOrder();
-        log.info("Processing financial settlement for Order: {}", order.getId());
-
-        // 1. Tính toán số tiền thực nhận và phí sàn
-        BigDecimal totalAmount = order.getTotalPrice();
-        BigDecimal serviceFee = totalAmount.multiply(commissionRate);
-        BigDecimal sellerReceive = totalAmount.subtract(serviceFee);
-
-        // 2. Cộng tiền cho Seller
-        User seller = order.getListing().getSeller();
-        seller.setWalletBalance(seller.getWalletBalance().add(sellerReceive));
-        userRepository.save(seller);
-
-        // Ghi lại lịch sử (Log) - Thanh toán cho Seller
-        Transaction payoutTx = Transaction.builder()
-                .order(order)
-                .user(seller)
-                .amount(sellerReceive)
-                .postBalance(seller.getWalletBalance())
-                .type(TransactionType.ORDER_PAYOUT)
-                .status(TransactionStatus.SUCCESS)
-                .build();
-        transactionRepository.save(payoutTx);
-
-        // 3. Cộng phí vào Kho bạc (System Treasury)
-        SystemTreasury treasury = systemTreasuryRepository.findById(1)
-                .orElse(SystemTreasury.builder().id(1).totalRevenue(BigDecimal.ZERO).build());
-        treasury.setTotalRevenue(treasury.getTotalRevenue().add(serviceFee));
-        systemTreasuryRepository.save(treasury);
-
-        // Ghi lại lịch sử (Log) - Thu phí sàn
-        Transaction feeTx = Transaction.builder()
-                .order(order)
-                .user(seller) // Gắn với Seller để biết khoản phí này thu từ đơn của ai
-                .amount(serviceFee)
-                .postBalance(treasury.getTotalRevenue())
-                .type(TransactionType.PLATFORM_COMMISSION)
-                .status(TransactionStatus.SUCCESS)
-                .build();
-        transactionRepository.save(feeTx);
-
-        log.info("Settlement done for Order: {}. Seller received: {}, Fee collected: {}", 
-                 order.getId(), sellerReceive, serviceFee);
+        log.info("Order {} completed successfully. Sending notifications...", order.getId());
+        
+        // TODO: Create notification record for Seller and Buyer
+        // messagingTemplate.convertAndSendToUser(sellerId, "/queue/notifications", ...);
     }
 }

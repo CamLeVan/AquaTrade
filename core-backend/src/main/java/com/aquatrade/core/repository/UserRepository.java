@@ -4,6 +4,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import com.aquatrade.core.domain.User;
+import com.aquatrade.core.domain.enums.Role;
+import com.aquatrade.core.domain.enums.VerificationStatus;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -15,4 +17,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByEmail(String email);
     boolean existsByIdAndStatus(UUID id, com.aquatrade.core.domain.enums.UserStatus status);
     long countByRoleAndStatus(com.aquatrade.core.domain.enums.Role role, com.aquatrade.core.domain.enums.UserStatus status);
+    long countByVerificationStatus(VerificationStatus status);
+    java.util.List<User> findByRole(Role role);
 }

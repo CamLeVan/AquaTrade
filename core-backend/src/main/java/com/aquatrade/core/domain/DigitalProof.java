@@ -28,7 +28,19 @@ public class DigitalProof extends BaseObject {
     @Column(name = "batch_name")
     private String batchName;
 
-    @Column(name = "ai_image_url")
+    @Column(name = "batch_index")
+    private Integer batchIndex;
+
+    @Column(name = "batch_expected_quantity")
+    private Integer batchExpectedQuantity;
+
+    @Column(name = "video_url", length = 1024)
+    private String videoUrl;
+
+    @Column(name = "video_public_id", length = 512)
+    private String videoPublicId;
+
+    @Column(name = "ai_image_url", length = 1024)
     private String aiImageUrl;
 
     @Column(name = "ai_fish_count")

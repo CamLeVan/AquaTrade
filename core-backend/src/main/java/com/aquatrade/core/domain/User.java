@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import com.aquatrade.core.domain.base.BaseObject;
 import com.aquatrade.core.domain.enums.Role;
 import com.aquatrade.core.domain.enums.UserStatus;
+import com.aquatrade.core.domain.enums.VerificationStatus;
 
 @Entity
 @Table(name = "users")
@@ -42,6 +43,9 @@ public class User extends BaseObject {
     @Column(name = "company_name")
     private String companyName;
 
+    @Column(name = "address", columnDefinition = "TEXT")
+    private String address;
+
     // === Phân quyền & Trạng thái ===
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
@@ -52,6 +56,11 @@ public class User extends BaseObject {
     @Column(name = "status", nullable = false)
     @Builder.Default
     private UserStatus status = UserStatus.ACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_status", nullable = false)
+    @Builder.Default
+    private VerificationStatus verificationStatus = VerificationStatus.UNVERIFIED;
 
     // === Ví hệ thống (Escrow) ===
     @Column(name = "wallet_balance", precision = 15, scale = 2)

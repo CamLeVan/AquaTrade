@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import com.aquatrade.core.repository.ChatMessageRepository;
 import com.aquatrade.core.repository.OrderRepository;
 import com.aquatrade.core.repository.UserRepository;
+import com.aquatrade.core.realtime.ChatRealtimePublisher;
 import com.aquatrade.core.domain.ChatMessage;
 import com.aquatrade.core.domain.Order;
 import com.aquatrade.core.domain.User;
@@ -28,6 +29,7 @@ public class ChatWebSocketController {
     private final ChatMessageRepository chatMessageRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final ChatRealtimePublisher chatRealtimePublisher;
 
     @MessageMapping("/chat/{orderId}/send")
     @Transactional
@@ -56,7 +58,8 @@ public class ChatWebSocketController {
                     .aiRecommendedPrice(payload.getAiRecommendedPrice())
                     .build();
 
-            chatMessageRepository.save(chatMessage);
+            chatMessage = chatMessageRepository.save(chatMessage);
+            chatRealtimePublisher.publishMessageCreated(orderId, chatMessage);
             
             // Set timestamp back to payload
             payload.setTimestamp(chatMessage.getCreatedAt() != null ? chatMessage.getCreatedAt() : LocalDateTime.now());

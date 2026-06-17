@@ -24,4 +24,12 @@ public class MediaController {
     public ResponseEntity<ApiResponse<CloudinarySignatureResponse>> getUploadSignature() {
         return ResponseEntity.ok(ApiResponse.success(cloudinaryService.generateSignature()));
     }
+
+    /**
+     * API lấy danh sách các video đã được upload sẵn trên Cloudinary (dành cho tính năng Check AI).
+     */
+    @GetMapping("/videos")
+    public ResponseEntity<ApiResponse<java.util.List<String>>> getPreSavedVideos() {
+        return ResponseEntity.ok(ApiResponse.success(cloudinaryService.getPreSavedVideos()));
+    }
 }

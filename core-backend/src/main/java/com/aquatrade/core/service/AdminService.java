@@ -9,6 +9,7 @@ public interface AdminService {
     // [NEW] Quản lý Users
     java.util.List<AdminDto.UserSummary> getAllUsers();
     void toggleUserStatus(String userId, AdminDto.ToggleUserStatusRequest request);
+    void verifyUser(String userId, boolean approved);
     AdminDto.UserSummary createUser(com.aquatrade.core.dto.AuthDto.RegisterRequest request);
 
     // [NEW] Giám sát Orders
