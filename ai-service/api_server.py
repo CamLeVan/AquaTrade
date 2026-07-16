@@ -303,18 +303,13 @@ async def start_ai_job(job: AiJobRequest):
             "message": error_message
         }
         
-    # 3. Tìm interpreter python phù hợp để khởi chạy PyQt5 GUI
-    venv_python = os.path.join(current_dir, ".venv39", "bin", "python3")
-    if not os.path.exists(venv_python):
-        venv_python = sys.executable  # fallback về python hiện hành
-        
-    # 4. Spawn tiến trình PyQt5 GUI trong tiến trình con độc lập
+    # 3. Queue the job in Celery for headless background processing
     try:
-        cmd = [venv_python, "run.py", "--order_id", job.orderId, "--video_path", video_to_use]
-        logger.info(f"Launching PyQt5 GUI: {' '.join(cmd)}")
-        subprocess.Popen(cmd, cwd=current_dir)
+        from tasks import count_fish_task
+        task = count_fish_task.delay(video_to_use, job.orderId)
+        logger.info(f"Queued Celery task: id={task.id} for order={job.orderId}")
     except Exception as e:
-        error_message = f"Cannot launch PyQt5 AI process: {e}"
+        error_message = f"Cannot queue Celery AI task: {e}"
         fail_job(job, error_message)
         return {
             "status": "failed",
@@ -332,7 +327,7 @@ async def start_ai_job(job: AiJobRequest):
         "job_id": job.proofId,
         "order_id": job.orderId,
         "ticketId": ticket_id,
-        "message": "AI GUI counting session started on seller machine"
+        "message": "AI Headless Celery task queued successfully"
     }
 
 @app.get("/ai/v1/jobs/status/{order_id}")
@@ -340,10 +335,15 @@ async def get_job_status(order_id: str):
     """
     React frontend polls endpoint này để cập nhật trạng thái đếm trực tiếp lên web
     """
+    order_result_path = os.path.join(OUTPUTS_DIR, f"result_{order_id}.json")
     latest_result_path = os.path.join(OUTPUTS_DIR, "latest_result.json")
-    if os.path.exists(latest_result_path):
+    
+    # Try order-specific result first, fallback to latest_result.json
+    result_path = order_result_path if os.path.exists(order_result_path) else latest_result_path
+    
+    if os.path.exists(result_path):
         try:
-            with open(latest_result_path, 'r', encoding='utf-8') as f:
+            with open(result_path, 'r', encoding='utf-8') as f:
                 res = json.load(f)
             
             # Kiểm tra xem kết quả có đúng cho order_id này không (so sánh không phân biệt hoa thường)

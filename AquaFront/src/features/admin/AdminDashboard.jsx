@@ -463,7 +463,7 @@ const AdminDashboard = () => {
 
     const fetchPendingOrders = async () => {
         try {
-            const response = await api.get('/orders/all');
+            const response = await api.get('/orders/escrow-details');
             if (response.data.status === 'success') {
                 // Hiển thị đơn hàng đang chờ duyệt HOẶC đang trong quá trình vận chuyển HOẶC chờ giải ngân
                 const shippingStatuses = ['ESCROW_LOCKED', 'PREPARING', 'SHIPPING', 'DELIVERED', 'READY_TO_PAYOUT'];

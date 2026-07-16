@@ -788,7 +788,6 @@ public class OrderServiceImpl implements OrderService {
                 log.info(">>> [DEBUG 2/5] Saved DigitalProof ID: {} in PENDING state. Publishing AI_COUNT_STARTED event.", proof.getId());
                 publishAiStartedEvent(orderId, proof, currentUserId);
 
-                // Bỏ tự động chuyển trạng thái sang COUNTING_AI để giữ nguyên trạng thái cũ cho đến khi người bán bấm Gửi Kết Quả
                 /*
                 if (order.getStatus() == OrderStatus.ESCROW_LOCKED 
                     || order.getStatus() == OrderStatus.PENDING

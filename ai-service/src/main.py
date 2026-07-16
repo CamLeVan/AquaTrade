@@ -1,6 +1,8 @@
+import torch  # MUST IMPORT TORCH FIRST ON WINDOWS TO PREVENT DLL CONFLICTS WITH PYQT
 import sys
 import os
 import logging
+
 
 # Cấu hình logging
 logging.basicConfig(
