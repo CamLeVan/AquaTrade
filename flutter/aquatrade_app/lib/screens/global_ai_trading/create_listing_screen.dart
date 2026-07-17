@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/listing_provider.dart';
 import '../../data/models/listing_model.dart';
-import 'screen_scaffold.dart';
+import '../../data/repositories/file_repository.dart';
+import '../../data/services/remote/api_service.dart'; // Tuỳ vào cách bạn khởi tạo FileRepository
 
 class CreateListingScreen extends StatefulWidget {
   const CreateListingScreen({super.key});
@@ -13,212 +15,223 @@ class CreateListingScreen extends StatefulWidget {
 
 class _CreateListingScreenState extends State<CreateListingScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _useAI = true;
+  String? _uploadedImageUrl;
+  bool _isUploading = false;
   
+  // Controllers
   final _titleController = TextEditingController();
-  final _speciesController = TextEditingController();
   final _priceController = TextEditingController();
   final _quantityController = TextEditingController();
-  
-  String _selectedCategory = 'THỦY SẢN';
-  String _selectedProvince = 'Cà Mau';
-  
-  final List<String> _categories = ['THỦY SẢN', 'HẢI SẢN', 'CÁ GIỐNG', 'THỨC ĂN'];
-  final List<String> _provinces = ['Cà Mau', 'Bạc Liêu', 'Kiên Giang', 'Tiền Giang', 'Khánh Hòa', 'Quảng Ninh'];
+  final _descriptionController = TextEditingController();
 
-  bool _isAIVerifying = false;
+  Future<void> _pickAndUploadImage() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    
+    if (image != null) {
+      setState(() => _isUploading = true);
+      try {
+        // Tạm khởi tạo FileRepository từ API Service toàn cục (Bạn có thể inject thông qua GetIt/Provider)
+        final apiService = ApiService(); 
+        final fileRepo = FileRepository(apiService);
+        
+        final url = await fileRepo.uploadFile(image.path);
+        setState(() {
+          _uploadedImageUrl = url;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi upload: $e')));
+      } finally {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
     _titleController.dispose();
-    _speciesController.dispose();
     _priceController.dispose();
     _quantityController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
-    return ScreenScaffold(
-      title: 'Post New Listing',
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Product Information', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 16),
-            
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'Listing Title',
-                hintText: 'e.g. Cá Tra xuất khẩu chất lượng cao',
-                border: OutlineInputBorder(),
+    final primaryColor = theme.colorScheme.primary;
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.black87),
+        title: const Text('Đăng bán sản phẩm', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image Upload
+              GestureDetector(
+                onTap: _pickAndUploadImage,
+                child: Container(
+                  width: double.infinity,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.05),
+                    border: Border.all(color: primaryColor.withOpacity(0.3), style: BorderStyle.solid),
+                    borderRadius: BorderRadius.circular(16),
+                    image: _uploadedImageUrl != null
+                        ? DecorationImage(image: NetworkImage(_uploadedImageUrl!), fit: BoxFit.cover)
+                        : null,
+                  ),
+                  child: _isUploading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _uploadedImageUrl == null
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.add_a_photo, color: primaryColor, size: 32),
+                                const SizedBox(height: 8),
+                                Text('Thêm ảnh/video', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
+                                Text('(Tối đa 5)', style: TextStyle(color: primaryColor.withOpacity(0.8), fontSize: 12)),
+                              ],
+                            )
+                          : const SizedBox(),
+                ),
               ),
-              validator: (v) => (v ?? '').isEmpty ? 'Required' : null,
-            ),
-            const SizedBox(height: 12),
-            
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedCategory,
-                    decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-                    items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                    onChanged: (v) => setState(() => _selectedCategory = v!),
-                  ),
+              const SizedBox(height: 24),
+
+              // Form Fields
+              _buildTextField('Tên sản phẩm', 'Nhập tên sản phẩm của bạn', controller: _titleController),
+              const SizedBox(height: 16),
+              
+              DropdownButtonFormField<String>(
+                decoration: InputDecoration(
+                  labelText: 'Danh mục',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _speciesController,
-                    decoration: const InputDecoration(labelText: 'Species', border: OutlineInputBorder()),
-                    validator: (v) => (v ?? '').isEmpty ? 'Required' : null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            
-            DropdownButtonFormField<String>(
-              value: _selectedProvince,
-              decoration: const InputDecoration(labelText: 'Origin Province', border: OutlineInputBorder()),
-              items: _provinces.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-              onChanged: (v) => setState(() => _selectedProvince = v!),
-            ),
-            const SizedBox(height: 12),
-            
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _priceController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Price per Unit (₫)',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return 'Vui lòng nhập giá';
-                      final price = double.tryParse(v);
-                      if (price == null || price <= 0) return 'Giá phải lớn hơn 0';
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _quantityController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Total Quantity',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return 'Vui lòng nhập số lượng';
-                      final qty = int.tryParse(v);
-                      if (qty == null || qty <= 0) return 'Số lượng phải lớn hơn 0';
-                      return null;
-                    },
-                  ),
-                ),
-              ],
-            ),
-            
-            const SizedBox(height: 24),
-            Text('Professional AI Verification', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Card(
-              color: theme.colorScheme.primaryContainer.withAlpha(50),
-              child: ListTile(
-                leading: Icon(Icons.psychology, color: theme.colorScheme.primary),
-                title: const Text('AI Health & Quality Score'),
-                subtitle: const Text('Our AI will analyze your product images to guarantee quality to buyers.'),
-                trailing: _isAIVerifying 
-                  ? const CircularProgressIndicator()
-                  : TextButton(
-                      onPressed: () {
-                        setState(() => _isAIVerifying = true);
-                        Future.delayed(const Duration(seconds: 2), () {
-                          if (mounted) setState(() => _isAIVerifying = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('AI Analysis: Grade A+ (Premium)')),
-                          );
-                        });
-                      }, 
-                      child: const Text('Verify Now')
-                    ),
+                items: ['Thủy sản', 'Hải sản', 'Cá giống', 'Khác'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                onChanged: (v) {},
               ),
-            ),
-            
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              onPressed: _submit,
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Publish to Marketplace'),
-              style: FilledButton.styleFrom(
+              const SizedBox(height: 16),
+
+              Row(
+                children: [
+                  Expanded(child: _buildTextField('Giá bán (VNĐ)', 'Ví dụ: 100000', keyboardType: TextInputType.number, controller: _priceController)),
+                  const SizedBox(width: 16),
+                  Expanded(child: _buildTextField('Số lượng', 'Ví dụ: 100', keyboardType: TextInputType.number, controller: _quantityController)),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              _buildTextField('Mô tả chi tiết', 'Nhập mô tả cho sản phẩm', maxLines: 4, controller: _descriptionController),
+              const SizedBox(height: 24),
+
+              // AI Verification Toggle
+              Container(
                 padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: primaryColor.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: primaryColor),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Sử dụng AI phân tích chất lượng', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text('Giúp tăng 30% tỷ lệ chốt đơn', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: _useAI,
+                      onChanged: (v) => setState(() => _useAI = v),
+                      activeColor: primaryColor,
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 24),
+
+              // Fee
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Phí dịch vụ AquaTrade (2%):', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+                    Text('Tự động tính', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ElevatedButton(
+            onPressed: () async {
+              if (_formKey.currentState!.validate()) {
+                final listing = ListingModel(
+                  id: '',
+                  title: _titleController.text,
+                  description: _descriptionController.text,
+                  pricePerFish: double.tryParse(_priceController.text) ?? 0,
+                  availableQuantity: int.tryParse(_quantityController.text) ?? 0,
+                  thumbnailUrl: _uploadedImageUrl,
+                  status: ListingStatus.ACTIVE,
+                  createdAt: DateTime.now(),
+                  sellerId: 'me',
+                );
+                
+                await context.read<ListingProvider>().createListing(listing);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
-          ],
+            child: const Text('Đăng bán', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
         ),
       ),
     );
   }
 
-  void _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    
-    final provider = context.read<ListingProvider>();
-    
-    try {
-      final listing = ListingModel(
-        id: '', // Will be generated by backend
-        title: _titleController.text,
-        category: ListingCategory.values.firstWhere(
-            (e) => e.toString().contains(_selectedCategory), 
-            orElse: () => ListingCategory.KHAC),
-        species: _speciesController.text,
-        province: _selectedProvince,
-        sizeMin: 1.0, 
-        sizeMax: 5.0,
-        pricePerFish: double.tryParse(_priceController.text) ?? 0.0,
-        estimatedQuantity: int.tryParse(_quantityController.text) ?? 0,
-        availableQuantity: int.tryParse(_quantityController.text) ?? 0,
-        thumbnailUrl: 'https://via.placeholder.com/150',
-        status: ListingStatus.PENDING_REVIEW,
-        sellerName: 'Unknown', // In real app, get from AuthProvider
-        aiVerified: true,
-        aiHealthScore: 95,
-        qualityLabel: 'A+',
-        isFavorite: false,
-        createdAt: DateTime.now(),
-      );
-
-      await provider.createListing(listing);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đăng bán thành công!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Đăng bán thất bại: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+  Widget _buildTextField(String label, String hint, {int maxLines = 1, TextInputType? keyboardType, TextEditingController? controller}) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      ),
+    );
   }
 }

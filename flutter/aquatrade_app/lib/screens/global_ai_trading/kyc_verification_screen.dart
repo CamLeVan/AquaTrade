@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'screen_scaffold.dart';
-
 class KycVerificationScreen extends StatefulWidget {
   const KycVerificationScreen({super.key});
 
@@ -10,94 +8,103 @@ class KycVerificationScreen extends StatefulWidget {
 }
 
 class _KycVerificationScreenState extends State<KycVerificationScreen> {
-  int _step = 0;
-  bool _agree = false;
-
   @override
   Widget build(BuildContext context) {
-    return ScreenScaffold(
-      title: 'KYC Verification',
-      body: Stepper(
-        currentStep: _step,
-        onStepContinue: () {
-          if (_step < 2) setState(() => _step++);
-        },
-        onStepCancel: () {
-          if (_step > 0) setState(() => _step--);
-        },
-        controlsBuilder: (_, details) {
-          final isLast = _step == 2;
-          final canFinish = _agree;
-          return Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('Xác thực danh tính (KYC)', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.black87),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.blue),
+                  SizedBox(width: 12),
+                  Expanded(child: Text('Thông tin của bạn được mã hóa an toàn và chỉ dùng để xác minh danh tính.', style: TextStyle(color: Colors.blue, fontSize: 13))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            
+            const Text('Giấy tờ tùy thân (CMND/CCCD/Hộ chiếu)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 16),
+            Row(
               children: [
-                FilledButton(
-                  onPressed: isLast && !canFinish ? null : details.onStepContinue,
-                  child: Text(isLast ? 'Finish' : 'Continue'),
-                ),
-                const SizedBox(width: 12),
-                TextButton(onPressed: details.onStepCancel, child: const Text('Back')),
+                Expanded(child: _buildUploadBox('Mặt trước', Icons.credit_card)),
+                const SizedBox(width: 16),
+                Expanded(child: _buildUploadBox('Mặt sau', Icons.credit_card)),
               ],
             ),
-          );
-        },
-        steps: [
-          Step(
-            title: const Text('Identity'),
-            isActive: _step >= 0,
-            content: Column(
-              children: const [
-                ListTile(
-                  leading: Icon(Icons.badge_outlined),
-                  title: Text('Government ID'),
-                  subtitle: Text('Upload photo (demo)'),
+            const SizedBox(height: 24),
+
+            const Text('Ảnh chân dung', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 16),
+            _buildUploadBox('Chụp ảnh chân dung', Icons.face, isWide: true),
+            const SizedBox(height: 32),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã gửi thông tin xác thực!')));
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-                ListTile(
-                  leading: Icon(Icons.face_outlined),
-                  title: Text('Selfie check'),
-                  subtitle: Text('Liveness verification (demo)'),
-                ),
-              ],
+                child: const Text('Gửi xác thực', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
             ),
-          ),
-          Step(
-            title: const Text('Address'),
-            isActive: _step >= 1,
-            content: Column(
-              children: const [
-                ListTile(
-                  leading: Icon(Icons.home_outlined),
-                  title: Text('Proof of address'),
-                  subtitle: Text('Utility bill / bank statement (demo)'),
-                ),
-              ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUploadBox(String label, IconData icon, {bool isWide = false}) {
+    return Container(
+      height: isWide ? 150 : 120,
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: Colors.grey[400], size: 40),
+          const SizedBox(height: 8),
+          Text(label, style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.w500)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
             ),
-          ),
-          Step(
-            title: const Text('Consent'),
-            isActive: _step >= 2,
-            content: Column(
-              children: [
-                const Card(
-                  child: ListTile(
-                    leading: Icon(Icons.lock_outline),
-                    title: Text('Privacy & data usage'),
-                    subtitle: Text('We store verification results securely.'),
-                  ),
-                ),
-                CheckboxListTile(
-                  value: _agree,
-                  onChanged: (v) => setState(() => _agree = v ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('I agree to the verification terms'),
-                ),
-              ],
-            ),
+            child: const Text('Tải lên', style: TextStyle(color: Colors.blue, fontSize: 12, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 }
-

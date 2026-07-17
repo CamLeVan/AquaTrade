@@ -29,7 +29,6 @@ class ScreenCatalogScreen extends StatelessWidget {
       'Trading',
       [
         _CatalogItem('Exchange', ExchangeScreen.new),
-        _CatalogItem('Asset Detail', AssetDetailScreen.new),
         _CatalogItem('Create Order', CreateOrderScreen.new),
         _CatalogItem('Trade Tickets', TradeTicketsScreen.new),
         _CatalogItem('Wallet Funding', WalletFundingScreen.new),
@@ -38,7 +37,6 @@ class ScreenCatalogScreen extends StatelessWidget {
     _CatalogGroup(
       'Market Intelligence',
       [
-        _CatalogItem('AI Analysis', AiAnalysisScreen.new),
         _CatalogItem('Market Trends', MarketTrendsScreen.new),
         _CatalogItem('Alerts', AlertsScreen.new),
         _CatalogItem('News Feed', NewsFeedScreen.new),

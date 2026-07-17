@@ -1,101 +1,66 @@
 import 'package:flutter/material.dart';
 
-import 'screen_scaffold.dart';
-
-class AlertsScreen extends StatefulWidget {
+class AlertsScreen extends StatelessWidget {
   const AlertsScreen({super.key});
-
-  @override
-  State<AlertsScreen> createState() => _AlertsScreenState();
-}
-
-class _AlertsScreenState extends State<AlertsScreen> {
-  bool _priceAlerts = true;
-  bool _riskAlerts = true;
-  bool _newsAlerts = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ScreenScaffold(
-      title: 'Alerts',
-      actions: [
-        IconButton(onPressed: () {}, icon: const Icon(Icons.add_alert_outlined)),
-      ],
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Subscriptions', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  value: _priceAlerts,
-                  onChanged: (v) => setState(() => _priceAlerts = v),
-                  title: const Text('Price alerts'),
-                  subtitle: const Text('Crossing levels, breakouts, spikes'),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  value: _riskAlerts,
-                  onChanged: (v) => setState(() => _riskAlerts = v),
-                  title: const Text('Risk alerts'),
-                  subtitle: const Text('Margin, drawdown, exposure'),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  value: _newsAlerts,
-                  onChanged: (v) => setState(() => _newsAlerts = v),
-                  title: const Text('News alerts'),
-                  subtitle: const Text('Breaking news on your watchlist'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text('Recent alerts', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          ...const [
-            _AlertTile(
-              title: 'AAPL touched 212.00',
-              subtitle: 'Price level alert • 2m ago',
-              icon: Icons.show_chart,
-            ),
-            _AlertTile(
-              title: 'Exposure exceeded 60%',
-              subtitle: 'Risk alert • 15m ago',
-              icon: Icons.warning_amber_rounded,
-            ),
-            _AlertTile(
-              title: 'NVDA earnings in 1 day',
-              subtitle: 'Event reminder • 3h ago',
-              icon: Icons.event_outlined,
-            ),
-          ],
+    final primaryColor = theme.colorScheme.primary;
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('Thông báo', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(icon: const Icon(Icons.done_all, color: Colors.black87), onPressed: () {}),
         ],
       ),
-    );
-  }
-}
-
-class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.title, required this.subtitle, required this.icon});
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(child: Icon(icon)),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {},
+      body: ListView.separated(
+        itemCount: 8,
+        separatorBuilder: (context, index) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final isUnread = index < 3; // First 3 are unread
+          return Container(
+            color: isUnread ? primaryColor.withOpacity(0.05) : Colors.white,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              leading: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: index % 2 == 0 ? Colors.blue.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  index % 2 == 0 ? Icons.local_shipping : Icons.campaign,
+                  color: index % 2 == 0 ? Colors.blue : Colors.orange,
+                ),
+              ),
+              title: Text(
+                index % 2 == 0 ? 'Đơn hàng đang được giao' : 'Khuyến mãi đặc biệt!',
+                style: TextStyle(fontWeight: isUnread ? FontWeight.bold : FontWeight.w600, fontSize: 15),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text(
+                    index % 2 == 0
+                        ? 'Đơn hàng #AQ12345 của bạn đang trên đường vận chuyển. Nhấn để xem lộ trình chi tiết.'
+                        : 'Mã giảm giá 30% cho các sản phẩm Giống Tôm Thẻ chỉ trong hôm nay. Nhập mã TOMTHE30.',
+                    style: TextStyle(color: Colors.grey[700], height: 1.4),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('2 giờ trước', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                ],
+              ),
+              onTap: () {},
+            ),
+          );
+        },
       ),
     );
   }
 }
-
