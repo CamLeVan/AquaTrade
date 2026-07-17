@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // Services & Repositories
 import 'data/services/remote/api_service.dart';
@@ -70,13 +71,20 @@ class AquaTradeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3B82F6),
-          primary: const Color(0xFF3B82F6),
+          seedColor: const Color(0xFF13ECC8),
+          primary: const Color(0xFF13ECC8),
+          secondary: const Color(0xFF334155),
         ),
+        scaffoldBackgroundColor: const Color(0xFFF6F8F8),
         useMaterial3: true,
+        textTheme: GoogleFonts.interTextTheme(),
         cardTheme: const CardThemeData(
           surfaceTintColor: Colors.white,
+          color: Colors.white,
           elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          ),
         ),
       ),
       home: const RootScreen(), 
