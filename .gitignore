@@ -16,7 +16,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# KHÔNG dùng pattern `lib/` trần — sẽ nuốt cả flutter/**/lib (UI Dart).
+# Chỉ bỏ qua thư mục packaging Python kiểu setuptools nếu phát sinh ở root:
+/lib/
 lib64/
 parts/
 sdist/
@@ -32,13 +34,17 @@ ENV/
 # Bỏ qua các file Model YOLO (Rất nặng, nên chia sẻ qua Google Drive)
 *.pt
 *.onnx
-# Bỏ qua video/ảnh test
+# Bỏ qua video/ảnh test (AI) — nhưng cho phép asset Flutter app
 *.mp4
 *.avi
 *.jpg
+*.jpeg
 *.png
-# Bỏ qua log
-*.log
+!flutter/aquatrade_app/assets/**/*.jpg
+!flutter/aquatrade_app/assets/**/*.jpeg
+!flutter/aquatrade_app/assets/**/*.png
+# Stitch HTML/PNG chỉ dùng local để đối chiếu design — không commit
+flutter/aquatrade_app/assets/images/stitch_*/
 
 # =========================
 # 2. JAVA (Backend Spring Boot)
