@@ -28,6 +28,28 @@ public class OrderDto {
     }
 
     @Data
+    public static class CartCheckoutRequest {
+        @jakarta.validation.constraints.NotEmpty(message = "Giỏ hàng không được để trống")
+        @jakarta.validation.Valid
+        private java.util.List<CartItemRequest> items;
+    }
+
+    @Data
+    public static class CartItemRequest {
+        @NotBlank(message = "Thiếu Listing ID")
+        private String listingId;
+
+        @NotBlank(message = "Thiếu địa chỉ giao hàng")
+        private String shippingAddress;
+
+        @jakarta.validation.constraints.NotNull(message = "Phải nhập số lượng muốn mua")
+        @jakarta.validation.constraints.Positive(message = "Số lượng mua phải lớn hơn 0")
+        private Integer quantity;
+
+        private Boolean isPrecheckOnly;
+    }
+
+    @Data
     @NoArgsConstructor
     public static class ConfirmOrderRequest {
         // Không bắt Buyer nhập tay nữa, chỉ gọi API để đối soát AI

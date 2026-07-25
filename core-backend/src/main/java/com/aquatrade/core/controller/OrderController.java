@@ -67,6 +67,14 @@ public class OrderController {
                 orderService.createOrder(request), "Khởi tạo Order thành công"));
     }
 
+    @PostMapping("/checkout-cart")
+    @PreAuthorize("hasAnyRole('BUYER', 'SELLER')")
+    public ResponseEntity<ApiResponse<List<OrderDto.OrderResponse>>> checkoutCart(
+            @Valid @RequestBody OrderDto.CartCheckoutRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                orderService.checkoutCart(request), "Thanh toán giỏ hàng thành công"));
+    }
+
     @PostMapping("/{id}/lock-escrow")
     @PreAuthorize("hasRole('BUYER')")
     public ResponseEntity<ApiResponse<String>> lockEscrowAndPurchase(@PathVariable String id) {

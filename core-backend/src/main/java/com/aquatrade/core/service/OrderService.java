@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public interface OrderService {
     OrderDto.OrderResponse createOrder(OrderDto.CreateOrderRequest request);
+    List<OrderDto.OrderResponse> checkoutCart(OrderDto.CartCheckoutRequest request);
     void lockEscrowAndPurchase(UUID orderId);
     OrderDto.OrderResponse getOrderById(UUID id);
     List<OrderDto.OrderResponse> getMyOrders();

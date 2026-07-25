@@ -70,6 +70,9 @@ class OrderServiceImplRealtimeTest {
     @Mock private RealtimeEventPublisher realtimeEventPublisher;
     @Spy private RealtimeEventFactory realtimeEventFactory = new RealtimeEventFactory();
 
+    @Mock
+    private java.util.concurrent.Executor aiTaskExecutor;
+
     @Captor
     private ArgumentCaptor<RealtimeEvent> eventCaptor;
 
@@ -91,6 +94,16 @@ class OrderServiceImplRealtimeTest {
         buyerId = UUID.randomUUID();
         sellerId = UUID.randomUUID();
         adminId = UUID.randomUUID();
+
+        // Stub the aiTaskExecutor to run synchronously
+        org.mockito.BDDMockito.lenient().doAnswer(invocation -> {
+            Runnable runnable = invocation.getArgument(0);
+            runnable.run();
+            return null;
+        }).when(aiTaskExecutor).execute(any(Runnable.class));
+
+        ReflectionTestUtils.setField(orderService, "aiServiceUrl", "http://localhost:8000/ai/v1/jobs");
+        ReflectionTestUtils.setField(orderService, "aiTaskExecutor", aiTaskExecutor);
 
         User buyer = User.builder().fullName("Buyer").role(Role.BUYER).walletBalance(BigDecimal.ZERO).build();
         buyer.setId(buyerId);

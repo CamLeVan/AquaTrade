@@ -43,6 +43,10 @@ import java.util.Map;
 import java.util.HashMap;
 import org.springframework.scheduling.annotation.Scheduled;
 import java.time.LocalDateTime;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 @Slf4j
 @Service
@@ -67,6 +71,10 @@ public class OrderServiceImpl implements OrderService {
 
         @org.springframework.beans.factory.annotation.Value("${ai.service.url:http://localhost:8000/ai/v1/jobs}")
         private String aiServiceUrl;
+
+        @Autowired
+        @Qualifier("aiTaskExecutor")
+        private Executor aiTaskExecutor;
 
         @org.springframework.beans.factory.annotation.Value("${app.baseUrl:${app.baseurl:http://localhost:8080}}")
         private String appBaseUrl;
@@ -190,6 +198,111 @@ public class OrderServiceImpl implements OrderService {
             } catch (Exception e) {
                 log.warn(">>> Lỗi khi dọn dẹp ràng buộc: {}", e.getMessage());
             }
+        }
+
+        @Override
+        @Transactional
+        public java.util.List<OrderDto.OrderResponse> checkoutCart(OrderDto.CartCheckoutRequest request) {
+                UUID buyerId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+                User buyer = userRepository.findById(buyerId)
+                                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy user buyer"));
+
+                if (buyer.getRole() == com.aquatrade.core.domain.enums.Role.ADMIN) {
+                        throw new IllegalArgumentException("Tài khoản Quản trị viên không có quyền thực hiện giao dịch mua bán.");
+                }
+
+                BigDecimal totalToPay = BigDecimal.ZERO;
+                java.util.List<Order> ordersToSave = new java.util.ArrayList<>();
+                java.util.List<Listing> listingsToUpdate = new java.util.ArrayList<>();
+
+                // Validate and calculate totals
+                for (OrderDto.CartItemRequest item : request.getItems()) {
+                        Listing listing = listingRepository.findById(UUID.fromString(item.getListingId()))
+                                        .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tin đăng " + item.getListingId()));
+
+                        if (listing.getStatus() == com.aquatrade.core.domain.enums.ListingStatus.SOLD) {
+                                throw new IllegalArgumentException("Rất tiếc, lô hàng '" + listing.getTitle() + "' đã bán hết!");
+                        }
+
+                        if (item.getQuantity() > listing.getAvailableQuantity()) {
+                                throw new IllegalArgumentException("Số lượng mua vượt quá số lượng cá còn lại trong kho cho lô '" + listing.getTitle() + "'");
+                        }
+
+                        if (listing.getSeller().getId().equals(buyerId)) {
+                                throw new IllegalArgumentException("Hệ thống không cho phép tự mua hàng của chính mình: '" + listing.getTitle() + "'");
+                        }
+
+                        BigDecimal subtotal = listing.getPricePerFish().multiply(BigDecimal.valueOf(item.getQuantity()));
+                        BigDecimal shippingFee = new BigDecimal("50000");
+                        BigDecimal aiFee = new BigDecimal("25000");
+                        BigDecimal itemTotal = subtotal.add(shippingFee).add(aiFee);
+
+                        if (!Boolean.TRUE.equals(item.getIsPrecheckOnly())) {
+                                totalToPay = totalToPay.add(itemTotal);
+                        }
+
+                        Order order = Order.builder()
+                                        .buyer(buyer)
+                                        .listing(listing)
+                                        .status(Boolean.TRUE.equals(item.getIsPrecheckOnly()) ? OrderStatus.PENDING : OrderStatus.ESCROW_LOCKED)
+                                        .unitPriceAtPurchase(listing.getPricePerFish())
+                                        .finalQuantity(item.getQuantity())
+                                        .totalPrice(itemTotal)
+                                        .shippingAddress(item.getShippingAddress())
+                                        .build();
+
+                        ordersToSave.add(order);
+
+                        if (!Boolean.TRUE.equals(item.getIsPrecheckOnly())) {
+                                listing.setAvailableQuantity(listing.getAvailableQuantity() - item.getQuantity());
+                                if (listing.getAvailableQuantity() <= 0) {
+                                        listing.setStatus(com.aquatrade.core.domain.enums.ListingStatus.SOLD);
+                                }
+                                listingsToUpdate.add(listing);
+                        }
+                }
+
+                // Check wallet for items that require immediate payment
+                if (totalToPay.compareTo(BigDecimal.ZERO) > 0) {
+                        if (buyer.getWalletBalance().compareTo(totalToPay) < 0) {
+                                throw new IllegalArgumentException("Số dư trong ví không đủ (Cần " + totalToPay.toPlainString() + "đ). Vui lòng nạp thêm.");
+                        }
+
+                        buyer.setWalletBalance(buyer.getWalletBalance().subtract(totalToPay));
+                        userRepository.save(buyer);
+                }
+
+                // Save listings (optimistic locking will apply per listing)
+                for (Listing listing : listingsToUpdate) {
+                        try {
+                                listingRepository.save(listing);
+                        } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
+                                throw new IllegalStateException("Hệ thống đang xử lý giao dịch khác cho lô hàng '" + listing.getTitle() + "', vui lòng thử lại sau.", ex);
+                        }
+                }
+
+                // Save orders and create transactions
+                java.util.List<OrderDto.OrderResponse> responses = new java.util.ArrayList<>();
+                for (Order order : ordersToSave) {
+                        order = orderRepository.save(order);
+                        responses.add(mapToDto(order));
+
+                        if (order.getStatus() == OrderStatus.ESCROW_LOCKED) {
+                                Transaction tx = Transaction.builder()
+                                                .order(order)
+                                                .user(buyer)
+                                                .amount(order.getTotalPrice())
+                                                .postBalance(buyer.getWalletBalance()) // Note: for multiple items, postBalance will just show the final balance after batch deduction
+                                                .type(TransactionType.ESCROW_LOCK)
+                                                .status(TransactionStatus.SUCCESS)
+                                                .note("Tạm giữ tiền giao dịch - Đơn hàng #" + order.getId().toString().substring(0, 8).toUpperCase())
+                                                .build();
+                                transactionRepository.save(tx);
+                        }
+                        log.info("Order (từ Giỏ hàng): {} - Buyer: {} - Listing: {}", order.getId(), buyer.getFullName(), order.getListing().getTitle());
+                }
+
+                return responses;
         }
 
         @Override
@@ -820,11 +933,11 @@ public class OrderServiceImpl implements OrderService {
                         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                                 @Override
                                 public void afterCommit() {
-                                        triggerAiJob.run();
+                                        CompletableFuture.runAsync(triggerAiJob, aiTaskExecutor);
                                 }
                         });
                 } else {
-                        triggerAiJob.run();
+                        CompletableFuture.runAsync(triggerAiJob, aiTaskExecutor);
                 }
         }
 
