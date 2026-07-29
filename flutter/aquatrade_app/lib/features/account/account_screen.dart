@@ -1,18 +1,16 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/auth_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
-import '../../widgets/app_bottom_nav.dart';
-import '../orders/order_history_screen.dart';
-import '../wallet/topup_screen.dart';
-import '../wallet/wallet_screen.dart';
-import '../wallet/withdraw_screen.dart';
 import 'widgets/account_menu_item.dart';
 import 'widgets/wallet_summary_card.dart';
 
@@ -31,10 +29,11 @@ class AccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = context.watch<RoleProvider>();
+    final auth = context.watch<AuthProvider>();
+    final user = auth.currentUser;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      bottomNavigationBar: AppBottomNav(currentIndex: 4, onTap: (_) {}),
       body: Column(
         children: [
           _topBar(context),
@@ -47,30 +46,48 @@ class AccountScreen extends StatelessWidget {
                 AppSpacing.xl,
               ),
               children: [
-                _profileHeader(role),
+                _profileHeader(
+                  role,
+                  name: user?.fullName.isNotEmpty == true
+                      ? user!.fullName
+                      : 'Minh Nguyễn',
+                  email: user?.email.isNotEmpty == true
+                      ? user!.email
+                      : 'minh.nguyen@aquatrade.ai',
+                ),
                 const SizedBox(height: AppSpacing.xl),
+                if (!auth.isAuthenticated) ...[
+                  PressableScale(
+                    onTap: () => context.push(AppRoutes.login),
+                    pressedScale: 0.98,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary10,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusLg),
+                        border: Border.all(color: AppColors.primary30),
+                      ),
+                      child: Text(
+                        'Đăng nhập / Đăng ký để đồng bộ tài khoản',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.itemTitle.copyWith(
+                          fontSize: 14,
+                          color: AppColors.authLink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
                 WalletSummaryCard(
                   balanceLabel: '12.450.000',
                   // Buyer-only: ẩn Rút tiền (đã chốt).
                   showWithdraw: role.canSell,
-                  onDeposit: () {
-                    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const TopupScreen()),
-                    );
-                  },
-                  onWithdraw: () {
-                    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const WithdrawScreen()),
-                    );
-                  },
-                  onTap: () {
-                    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const WalletScreen()),
-                    );
-                  },
+                  onDeposit: () => context.push(AppRoutes.walletTopup),
+                  onWithdraw: () => context.push(AppRoutes.walletWithdraw),
+                  onTap: () => context.push(AppRoutes.wallet),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 Text(
@@ -84,7 +101,7 @@ class AccountScreen extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 _menuGroup(context),
                 const SizedBox(height: AppSpacing.lg),
-                _logoutButton(),
+                _logoutButton(context, auth),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'AQUATRADE AI V2.4.1 PREMIUM',
@@ -144,7 +161,11 @@ class AccountScreen extends StatelessWidget {
     );
   }
 
-  Widget _profileHeader(RoleProvider role) {
+  Widget _profileHeader(
+    RoleProvider role, {
+    required String name,
+    required String email,
+  }) {
     return Row(
       children: [
         SizedBox(
@@ -201,7 +222,7 @@ class AccountScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Minh Nguyễn',
+                name,
                 style: AppTypography.cardValue.copyWith(
                   fontSize: 20,
                   letterSpacing: -0.5,
@@ -209,7 +230,7 @@ class AccountScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(
-                'minh.nguyen@aquatrade.ai',
+                email,
                 style: AppTypography.body.copyWith(
                   fontWeight: FontWeight.w500,
                 ),
@@ -269,14 +290,7 @@ class AccountScreen extends StatelessWidget {
             title: 'Lịch sử đơn hàng',
             subtitle: 'Theo dõi 12 đơn hàng gần nhất',
             badgeCount: 3, // hardcode preview theo Figma
-            onTap: () {
-              // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const OrderHistoryScreen(),
-                ),
-              );
-            },
+            onTap: () => context.push(AppRoutes.orders),
           ),
           const AccountMenuItem(
             icon: Icons.help_outline,
@@ -289,9 +303,14 @@ class AccountScreen extends StatelessWidget {
     );
   }
 
-  Widget _logoutButton() {
+  Widget _logoutButton(BuildContext context, AuthProvider auth) {
     return PressableScale(
-      onTap: () {},
+      onTap: () async {
+        if (auth.isAuthenticated) {
+          await auth.logout();
+        }
+        if (context.mounted) context.push(AppRoutes.login);
+      },
       pressedScale: 0.98,
       child: Container(
         width: double.infinity,
@@ -307,7 +326,7 @@ class AccountScreen extends StatelessWidget {
             const Icon(Icons.logout, size: 18, color: AppColors.error),
             const SizedBox(width: AppSpacing.sm),
             Text(
-              'Đăng xuất',
+              auth.isAuthenticated ? 'Đăng xuất' : 'Đăng nhập',
               style: AppTypography.itemTitle.copyWith(
                 fontSize: 14,
                 height: 20 / 14,

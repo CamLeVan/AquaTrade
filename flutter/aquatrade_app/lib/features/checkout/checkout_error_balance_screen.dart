@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -6,7 +9,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
-import '../wallet/topup_screen.dart';
 
 /// Màn Lỗi thanh toán — thiếu số dư ví (Stitch).
 class CheckoutErrorBalanceScreen extends StatelessWidget {
@@ -132,20 +134,13 @@ class CheckoutErrorBalanceScreen extends StatelessWidget {
           AppButton(
             label: 'Nạp tiền ngay',
             leadingIcon: Icons.account_balance_wallet,
-            onPressed: () {
-              // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const TopupScreen()),
-              );
-            },
+            onPressed: () => context.push(AppRoutes.walletTopup),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
             label: 'Thử phương thức khác',
             variant: AppButtonVariant.softTeal,
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
+            onPressed: () => context.pop(),
           ),
           const SizedBox(height: AppSpacing.lg),
           Center(

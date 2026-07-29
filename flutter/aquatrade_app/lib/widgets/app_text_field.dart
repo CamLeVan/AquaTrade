@@ -12,23 +12,29 @@ class AppTextField extends StatelessWidget {
     required this.label,
     this.hint,
     this.initialValue,
+    this.controller,
     this.leadingIcon,
     this.trailing,
     this.readOnly = false,
     this.uppercaseValue = false,
     this.onTap,
+    this.onChanged,
     this.keyboardType,
+    this.validator,
   });
 
   final String label;
   final String? hint;
   final String? initialValue;
+  final TextEditingController? controller;
   final IconData? leadingIcon;
   final Widget? trailing;
   final bool readOnly;
   final bool uppercaseValue;
   final VoidCallback? onTap;
+  final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
+  final FormFieldValidator<String>? validator;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +65,13 @@ class AppTextField extends StatelessWidget {
               ],
               Expanded(
                 child: TextFormField(
-                  initialValue: initialValue,
+                  controller: controller,
+                  initialValue: controller == null ? initialValue : null,
                   readOnly: readOnly,
                   onTap: onTap,
+                  onChanged: onChanged,
                   keyboardType: keyboardType,
+                  validator: validator,
                   textCapitalization: uppercaseValue
                       ? TextCapitalization.characters
                       : TextCapitalization.none,

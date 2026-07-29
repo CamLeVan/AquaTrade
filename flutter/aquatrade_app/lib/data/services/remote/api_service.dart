@@ -12,12 +12,21 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+String _defaultApiBaseUrl() {
+  if (kIsWeb) return 'http://localhost:8080/api/v1';
+  // Android emulator → host máy qua 10.0.2.2; iOS Simulator / desktop → localhost.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://10.0.2.2:8080/api/v1';
+  }
+  return 'http://localhost:8080/api/v1';
+}
+
 class ApiService {
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: kIsWeb ? 'http://localhost:8080/api/v1' : 'http://10.0.2.2:8080/api/v1',
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+      baseUrl: _defaultApiBaseUrl(),
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 8),
       headers: {'Content-Type': 'application/json'},
     ),
   );
@@ -136,6 +145,21 @@ class ApiService {
     _refreshQueue.clear();
   }
 
+  Future<void> saveAuthTokens({
+    required String token,
+    String? refreshToken,
+  }) async {
+    await _storage.write(key: 'jwt_token', value: token);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _storage.write(key: 'refresh_token', value: refreshToken);
+    }
+  }
+
+  Future<void> clearAuthTokens() async {
+    await _storage.delete(key: 'jwt_token');
+    await _storage.delete(key: 'refresh_token');
+  }
+
   String _mapError(DioException e) {
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.sendTimeout ||
@@ -194,7 +218,8 @@ class ApiService {
   }
 
   Future<Response<dynamic>> _requestWithRetry(Future<Response<dynamic>> Function() request) async {
-    int maxRetries = 3;
+    // Preview: 1 retry ngắn — tránh spinner Chợ kẹt ~30s khi BE chưa chạy.
+    const maxRetries = 2;
     int attempt = 0;
 
     while (attempt < maxRetries) {
@@ -207,7 +232,7 @@ class ApiService {
                                e.type == DioExceptionType.receiveTimeout;
                                
         if (isNetworkError && attempt < maxRetries) {
-          await Future.delayed(Duration(seconds: attempt * 2));
+          await Future.delayed(Duration(milliseconds: 400 * attempt));
           continue;
         }
         throw ApiException(_mapError(e), statusCode: e.response?.statusCode);

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -6,7 +9,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
-import '../checkout/checkout_confirm_screen.dart';
 import 'widgets/cart_checkbox.dart';
 import 'widgets/cart_item_card.dart';
 
@@ -383,14 +385,7 @@ class _CartScreenState extends State<CartScreen> {
             label: 'Tiến hành thanh toán ($count sản phẩm)',
             icon: Icons.chevron_right,
             onPressed: count > 0
-                ? () {
-                    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const CheckoutConfirmScreen(),
-                      ),
-                    );
-                  }
+                ? () => context.push(AppRoutes.checkout)
                 : null,
           ),
           const SizedBox(height: AppSpacing.xs),

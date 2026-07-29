@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -7,8 +10,6 @@ import '../../core/theme/app_typography.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
-import 'topup_screen.dart';
-import 'withdraw_screen.dart';
 import 'widgets/transaction_tile.dart';
 
 /// Màn Ví AquaTrade (Stitch: Ví AquaTrade).
@@ -173,13 +174,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       label: 'Nạp tiền',
                       icon: Icons.add_circle,
                       primary: true,
-                      onTap: () {
-                        // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const TopupScreen()),
-                        );
-                      },
+                      onTap: () => context.push(AppRoutes.walletTopup),
                     ),
                   ),
                   if (canSell) ...[
@@ -189,13 +184,7 @@ class _WalletScreenState extends State<WalletScreen> {
                         label: 'Rút tiền',
                         icon: Icons.account_balance_wallet_outlined,
                         primary: false,
-                        onTap: () {
-                          // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const WithdrawScreen()),
-                          );
-                        },
+                        onTap: () => context.push(AppRoutes.walletWithdraw),
                       ),
                     ),
                   ],

@@ -18,7 +18,11 @@ class ListingProvider with ChangeNotifier {
   String _errorMessage = '';
   String get errorMessage => _errorMessage;
 
-  Future<void> fetchListings({String? province, String? species}) async {
+  Future<void> fetchListings({
+    String? province,
+    String? species,
+    bool forceRefresh = false,
+  }) async {
     _state = ListingState.loading;
     _errorMessage = '';
     notifyListeners();
@@ -27,6 +31,7 @@ class ListingProvider with ChangeNotifier {
       _listings = await _repository.getListings(
         province: province,
         species: species,
+        forceRefresh: forceRefresh,
       );
       _state = ListingState.success;
     } catch (e) {

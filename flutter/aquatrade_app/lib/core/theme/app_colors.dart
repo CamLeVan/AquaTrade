@@ -37,6 +37,12 @@ class AppColors {
   static const Color stepInactive = Color(0xFFDCE5E0); // step/nút chưa kích hoạt
   static const Color onPrimaryDeep = Color(0xFF006B59); // chữ teal đậm trên nền teal nhạt
 
+  // Auth (Figma Login 2008:3 / Register 2008:75)
+  static const Color authInputFill = Color(0xFFEEEEEE); // nền input Figma #eee
+  static const Color authLink = Color(0xFF006565); // link "Forgot" / "Register"
+  static const Color authBlob = Color(0xFFE0F2F2); // blob trang trí login
+  static const Color authBlobAccent = Color(0xFF76D6D5);
+
   // Cảnh báo / lỗi (đơn chờ xác nhận, hết hàng...)
   static const Color error = Color(0xFFEF4444);
   static const Color errorBg = Color(0x1AEF4444); // error 10%

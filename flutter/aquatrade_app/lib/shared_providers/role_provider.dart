@@ -33,7 +33,13 @@ class RoleProvider with ChangeNotifier {
   SellerStatus get sellerStatus => _sellerStatus;
 
   /// Có quyền bán (hồ sơ đã duyệt) → thấy gian hàng, doanh số, rút tiền...
+  /// KHÔNG dùng Role.SELLER làm proxy — chờ SellerStatus chính thức.
   bool get canSell => _sellerStatus == SellerStatus.active;
+
+  /// Chỉ dùng hiển thị Dashboard (bento/hero Buyer vs Seller).
+  /// Map tạm từ [UserRole.seller] — KHÔNG tái dùng cho Rút tiền / Gian hàng
+  /// (những luồng đó phải dùng [canSell]).
+  bool get showSellerDashboard => _role == UserRole.seller;
 
   /// Đang chờ duyệt hồ sơ người bán.
   bool get isPending => _sellerStatus == SellerStatus.pending;
@@ -44,6 +50,21 @@ class RoleProvider with ChangeNotifier {
   void setRole(UserRole role) {
     if (_role == role) return;
     _role = role;
+    notifyListeners();
+  }
+
+  /// Hydrate từ `GET /users/me` / sau login-register.
+  /// Cập nhật [UserRole] + chỉnh [SellerStatus] tối thiểu cho UI nhất quán:
+  /// - BUYER/ADMIN → [SellerStatus.none] (không canSell)
+  /// - SELLER + đang none → [SellerStatus.pending] (không auto-active /
+  ///   không mở Rút tiền; Gian hàng sẽ hiện view chờ duyệt / intro)
+  void syncAccountRoleOnly(UserRole role) {
+    _role = role;
+    if (role == UserRole.buyer || role == UserRole.admin) {
+      _sellerStatus = SellerStatus.none;
+    } else if (role == UserRole.seller && _sellerStatus == SellerStatus.none) {
+      _sellerStatus = SellerStatus.pending;
+    }
     notifyListeners();
   }
 

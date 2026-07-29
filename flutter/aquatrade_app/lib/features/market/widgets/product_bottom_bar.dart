@@ -54,7 +54,7 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'SỐ LƯỢNG (KG)',
+                'SỐ LƯỢNG (CON)',
                 style: AppTypography.overline
                     .copyWith(color: AppColors.textStrong),
               ),

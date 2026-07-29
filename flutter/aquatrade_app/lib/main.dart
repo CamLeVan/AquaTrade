@@ -47,7 +47,7 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => AuthProvider()..restoreSession(),
+          create: (_) => AuthProvider(authRepository)..restoreSession(),
         ),
         ChangeNotifierProvider(create: (_) => ListingProvider(listingRepository)),
         ChangeNotifierProvider(create: (_) => OrderProvider()),

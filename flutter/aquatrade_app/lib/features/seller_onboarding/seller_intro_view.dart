@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/empty_state.dart';
-import 'seller_register_info_screen.dart';
 import 'widgets/benefit_card.dart';
 
 /// Nội dung tab "Gian hàng của tôi" khi người dùng CHƯA có gian hàng.
@@ -38,14 +40,8 @@ class SellerIntroView extends StatelessWidget {
                     label: 'Đăng ký làm người bán',
                     uppercase: true,
                     icon: Icons.arrow_forward,
-                    onPressed: () {
-                      // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SellerRegisterInfoScreen(),
-                        ),
-                      );
-                    },
+                    onPressed: () =>
+                        context.push(AppRoutes.sellerRegisterInfo),
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],

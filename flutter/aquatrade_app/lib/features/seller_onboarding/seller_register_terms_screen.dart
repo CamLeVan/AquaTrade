@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -187,8 +190,7 @@ class _SellerRegisterTermsScreenState extends State<SellerRegisterTermsScreen> {
   void _submit(BuildContext context) {
     // Chỉ đổi SellerStatus → pending, KHÔNG động vào UserRole (2 khái niệm tách biệt).
     context.read<RoleProvider>().submitSellerApplication();
-    // TODO(router): tạm dùng Navigator, sẽ chuyển sang go_router (context.go('/')) ở Bước 3.
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    context.go(AppRoutes.market);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Đã gửi hồ sơ — hồ sơ của bạn đang chờ duyệt.'),

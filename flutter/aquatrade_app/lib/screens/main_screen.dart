@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../data/models/auth_model.dart';
-import 'global_ai_trading/home_screen.dart';
+import 'global_ai_trading/portfolio_dashboard_screen.dart';
 import 'global_ai_trading/marketplace_screen.dart';
 import 'global_ai_trading/messages_screen.dart';
 import 'global_ai_trading/settings_screen.dart';
@@ -18,7 +18,7 @@ class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
   final List<Widget> _screens = [
-    const HomeScreen(),
+    const PortfolioDashboardScreen(),
     const MarketplaceScreen(),
     const MessagesScreen(),
     const SettingsScreen(),

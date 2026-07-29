@@ -4,7 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 
-/// Ô thống kê nhỏ trên dashboard (Tổng doanh số, Giao dịch, Độ tin cậy AI...).
+/// Ô thống kê nhỏ trên dashboard (doanh số, giao dịch, đánh giá shop...).
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,

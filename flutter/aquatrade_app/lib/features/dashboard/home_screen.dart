@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/listing_model.dart';
+import '../../data/models/seller_stats_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/dashboard_provider.dart';
+import '../../providers/listing_provider.dart';
+import '../../providers/wallet_provider.dart';
 import '../../shared_providers/role_provider.dart';
-import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/status_chip.dart';
 import 'widgets/activity_item.dart';
@@ -15,7 +23,10 @@ import 'widgets/market_trend_chart.dart';
 import 'widgets/stat_card.dart';
 
 /// Trang chủ / Tổng quan (role-aware Buyer/Seller).
-/// Render theo Figma node 2018:1153 — Dashboard AquaTrade AI Mobile (VN).
+///
+/// Phân biệt rõ:
+/// - [RoleProvider.showSellerDashboard] → bento/hero Seller (map tạm role == SELLER)
+/// - [RoleProvider.canSell] → KHÔNG dùng ở đây (rút tiền / gian hàng)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.userName = 'Gia Huy'});
 
@@ -29,6 +40,15 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _productsController =
       PageController(viewportFraction: 0.52);
   int _productPage = 0;
+  late String _displayName;
+  bool _hydrating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayName = widget.userName;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _hydrate());
+  }
 
   @override
   void dispose() {
@@ -36,40 +56,79 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Wire BE; mọi lỗi → giữ mock UI (preview vẫn chạy khi chưa login / BE down).
+  Future<void> _hydrate() async {
+    if (!mounted || _hydrating) return;
+    _hydrating = true;
+
+    final auth = context.read<AuthProvider>();
+    final roles = context.read<RoleProvider>();
+    final wallet = context.read<WalletProvider>();
+    final listings = context.read<ListingProvider>();
+    final dashboard = context.read<DashboardProvider>();
+
+    final user = await auth.loadProfile(roles: roles);
+    if (!mounted) return;
+
+    if (user != null && user.fullName.trim().isNotEmpty) {
+      setState(() => _displayName = user.fullName.trim());
+    }
+
+    // Listings + wallet độc lập — không chặn nhau.
+    await Future.wait<void>([
+      wallet.fetchWallet(),
+      listings.fetchListings(),
+    ]);
+    if (!mounted) return;
+
+    // Seller stats chỉ khi Dashboard đang show seller view.
+    // KHÔNG dùng canSell ở đây.
+    if (roles.showSellerDashboard && user != null && user.id.isNotEmpty) {
+      await dashboard.fetchSellerStats(user.id);
+    }
+
+    _hydrating = false;
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Nguồn DUY NHẤT quyết định UI theo vai trò.
-    final canSell = context.watch<RoleProvider>().canSell;
+    final showSellerDashboard =
+        context.watch<RoleProvider>().showSellerDashboard;
+    final sellerStats = context.watch<DashboardProvider>().sellerStats;
+    final listings = context.watch<ListingProvider>().listings;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
-      appBar: const AppTopBar(cartBadgeCount: 3, hasNotification: true),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 0,
-        onTap: (_) {},
+      appBar: AppTopBar(
+        cartBadgeCount: 3,
+        hasNotification: true,
+        onCart: () => context.push(AppRoutes.cart),
       ),
-      body: ListView(
-        padding: EdgeInsets.only(
-          // Chừa đúng chiều cao top bar (status bar + nội dung header) để không bị che.
-          top: MediaQuery.of(context).padding.top + 61 + AppSpacing.md,
-          bottom: 40,
+      body: RefreshIndicator(
+        onRefresh: _hydrate,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 61 + AppSpacing.md,
+            bottom: 40,
+          ),
+          children: [
+            _buildHero(showSellerDashboard, sellerStats),
+            const SizedBox(height: AppSpacing.xl),
+            _buildFeatured(listings),
+            const SizedBox(height: AppSpacing.xl),
+            _buildRecentActivity(showSellerDashboard),
+            const SizedBox(height: AppSpacing.xl),
+            _buildMarketTrend(),
+          ],
         ),
-        children: [
-          _buildHero(canSell),
-          const SizedBox(height: AppSpacing.xl),
-          _buildFeatured(),
-          const SizedBox(height: AppSpacing.xl),
-          _buildRecentActivity(canSell),
-          const SizedBox(height: AppSpacing.xl),
-          _buildMarketTrend(),
-        ],
       ),
     );
   }
 
-  // ---- Hero + Stats ----
-  Widget _buildHero(bool canSell) {
+  Widget _buildHero(bool showSellerDashboard, SellerStatsModel? stats) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: Column(
@@ -83,53 +142,58 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 const TextSpan(text: 'Xin chào , '),
                 TextSpan(
-                  text: widget.userName,
-                  style: AppTypography.heading.copyWith(color: AppColors.primary),
+                  text: _displayName,
+                  style:
+                      AppTypography.heading.copyWith(color: AppColors.primary),
                 ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(
-            canSell
+            showSellerDashboard
                 ? 'Theo dõi thị trường thủy sản và tối ưu hoạt động kinh doanh.'
                 : 'Theo dõi thị trường và quản lý các đơn mua của bạn.',
             style: AppTypography.body,
           ),
           const SizedBox(height: AppSpacing.lg),
           AiInsightCard(
-            message: canSell
+            message: showSellerDashboard
                 ? 'Nguồn cung tôm thẻ chân trắng dự kiến giảm 15% tuần tới. Cân nhắc nhập hàng sớm.'
                 : 'Giá tôm thẻ chân trắng dự kiến giảm 15% tuần tới. Đây là thời điểm tốt để đặt mua.',
           ),
           const SizedBox(height: AppSpacing.md),
-          _buildStatsGrid(canSell),
+          _buildStatsGrid(showSellerDashboard, stats),
         ],
       ),
     );
   }
 
-  Widget _buildStatsGrid(bool canSell) {
-    // Seller (hoặc Both): doanh số / giao dịch / độ tin cậy AI.
-    // Buyer thuần: đơn đang giao / chi tiêu tháng / sản phẩm đã lưu.
-    final List<StatCard> cards = canSell
-        ? const [
+  Widget _buildStatsGrid(bool showSellerDashboard, SellerStatsModel? stats) {
+    // Seller: totalSales / pendingOrders / shopRating (label "Đánh giá shop" — KHÔNG phải AI %).
+    // Buyer: mock tạm cho đến khi có home-summary BE.
+    final List<StatCard> cards = showSellerDashboard
+        ? [
             StatCard(
               icon: Icons.payments,
               label: 'Tổng doanh số',
-              value: '3.562.500.000đ',
+              value: stats != null
+                  ? AppFormatters.formatCurrency(stats.totalSales)
+                  : '3.562.500.000đ',
             ),
             StatCard(
               icon: Icons.dynamic_feed,
               iconColor: AppColors.tertiary,
               label: 'Giao dịch đang hoạt động',
-              value: '248',
-              delta: '+12%',
+              value: stats != null ? '${stats.pendingOrders}' : '248',
+              delta: stats == null ? '+12%' : null,
             ),
             StatCard(
-              icon: Icons.psychology,
-              label: 'Độ tin cậy AI',
-              value: '94.2%',
+              icon: Icons.star_rate_rounded,
+              label: 'Đánh giá shop',
+              value: stats != null
+                  ? stats.shopRating.toStringAsFixed(1)
+                  : '4.8',
             ),
           ]
         : const [
@@ -172,17 +236,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---- Sản phẩm nổi bật ----
-  Widget _buildFeatured() {
+  Widget _buildFeatured(List<ListingModel> listings) {
     const dir = 'assets/images/dashboard';
-    const products = <(String, String, IconData, Color, String)>[
-      ('Tôm Cọp Xanh', '312.500đ / con', Icons.water_drop, AppColors.primary,
-          '$dir/tom_cop_xanh.jpg'),
-      ('Cá Xiêm Vàng', '2.125.000đ / con', Icons.set_meal, AppColors.tertiary,
-          '$dir/ca_xiem_vang.jpg'),
-      ('Cá Hồi Cao Cấp', '550.000đ / kg', Icons.inventory_2,
-          AppColors.textTertiary, '$dir/ca_hoi.jpg'),
-    ];
+    final featured = listings.take(3).toList();
+
+    final items = featured.isNotEmpty
+        ? featured
+            .map(
+              (l) => _FeaturedItem(
+                name: l.title,
+                price: '${AppFormatters.formatCurrency(l.pricePerFish)} / con',
+                badgeIcon: l.aiVerified ? Icons.verified : Icons.water_drop,
+                badgeColor:
+                    l.aiVerified ? AppColors.primary : AppColors.tertiary,
+                imageUrl: l.thumbnailUrl.isNotEmpty ? l.thumbnailUrl : null,
+                assetPath: l.thumbnailUrl.isEmpty ? '$dir/tom_cop_xanh.jpg' : null,
+                listingId: l.id,
+              ),
+            )
+            .toList()
+        : const [
+            _FeaturedItem(
+              name: 'Tôm Cọp Xanh',
+              price: '312.500đ / con',
+              badgeIcon: Icons.water_drop,
+              badgeColor: AppColors.primary,
+              assetPath: '$dir/tom_cop_xanh.jpg',
+            ),
+            _FeaturedItem(
+              name: 'Cá Xiêm Vàng',
+              price: '2.125.000đ / con',
+              badgeIcon: Icons.set_meal,
+              badgeColor: AppColors.tertiary,
+              assetPath: '$dir/ca_xiem_vang.jpg',
+            ),
+            _FeaturedItem(
+              name: 'Cá Hồi Cao Cấp',
+              price: '550.000đ / con',
+              badgeIcon: Icons.inventory_2,
+              badgeColor: AppColors.textTertiary,
+              assetPath: '$dir/ca_hoi.jpg',
+            ),
+          ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,11 +290,14 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('SẢN PHẨM NỔI BẬT', style: AppTypography.sectionTitle),
-              Text(
-                'XEM TẤT CẢ',
-                style: AppTypography.chip.copyWith(
-                  letterSpacing: 0.5,
-                  color: AppColors.primary,
+              GestureDetector(
+                onTap: () => context.go(AppRoutes.market),
+                child: Text(
+                  'XEM TẤT CẢ',
+                  style: AppTypography.chip.copyWith(
+                    letterSpacing: 0.5,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ],
@@ -212,8 +310,9 @@ class _HomeScreenState extends State<HomeScreen> {
             controller: _productsController,
             padEnds: false,
             onPageChanged: (i) => setState(() => _productPage = i),
-            itemCount: products.length,
+            itemCount: items.length,
             itemBuilder: (context, i) {
+              final item = items[i];
               return Padding(
                 padding: EdgeInsets.only(
                   left: i == 0 ? AppSpacing.screenPadding : AppSpacing.xs,
@@ -222,13 +321,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Align(
                   alignment: Alignment.topLeft,
                   child: FeaturedProductCard(
-                    name: products[i].$1,
-                    price: products[i].$2,
-                    badgeIcon: products[i].$3,
-                    badgeColor: products[i].$4,
-                    assetPath: products[i].$5,
+                    name: item.name,
+                    price: item.price,
+                    badgeIcon: item.badgeIcon,
+                    badgeColor: item.badgeColor,
+                    assetPath: item.assetPath,
+                    imageUrl: item.imageUrl,
                     onAdd: () {},
-                    onTap: () {},
+                    onTap: () {
+                      final id = item.listingId;
+                      if (id != null && id.isNotEmpty) {
+                        context.push(AppRoutes.productOf(id));
+                      } else {
+                        context.push(AppRoutes.product);
+                      }
+                    },
                   ),
                 ),
               );
@@ -238,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: AppSpacing.md),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(products.length, (i) {
+          children: List.generate(items.length, (i) {
             final active = i == _productPage;
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -255,8 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---- Hoạt động gần đây ----
-  Widget _buildRecentActivity(bool canSell) {
+  Widget _buildRecentActivity(bool showSellerDashboard) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: Column(
@@ -274,8 +380,8 @@ class _HomeScreenState extends State<HomeScreen> {
             statusType: StatusChipType.success,
           ),
           const SizedBox(height: AppSpacing.sm),
-          // Seller: yêu cầu rút tiền. Buyer: đơn đang giao.
-          if (canSell)
+          // Activity copy theo Dashboard view — không dùng canSell (tránh lộ quyền rút tiền).
+          if (showSellerDashboard)
             const ActivityItem(
               icon: Icons.account_balance_wallet,
               iconBg: AppColors.infoBg,
@@ -309,7 +415,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---- Xu hướng thị trường ----
   Widget _buildMarketTrend() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
@@ -340,4 +445,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _FeaturedItem {
+  const _FeaturedItem({
+    required this.name,
+    required this.price,
+    required this.badgeIcon,
+    required this.badgeColor,
+    this.imageUrl,
+    this.assetPath,
+    this.listingId,
+  });
+
+  final String name;
+  final String price;
+  final IconData badgeIcon;
+  final Color badgeColor;
+  final String? imageUrl;
+  final String? assetPath;
+  final String? listingId;
 }

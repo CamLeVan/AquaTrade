@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -6,7 +9,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/status_chip.dart';
-import 'order_detail_screen.dart';
 import 'widgets/order_history_card.dart';
 
 class _OrderMock {
@@ -65,10 +67,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       sellerAvatar: 'assets/images/market/seller_thanh_long.jpg',
       statusLabel: 'Hoàn thành',
       statusType: StatusChipType.successDeep,
-      productName: 'Tôm Sú Hữu Cơ - Loại 1 (30 con/kg)',
+      productName: 'Tôm Sú Hữu Cơ - Loại 1 (Size 15-20)',
       productImage: 'assets/images/market/tom_su.jpg',
       variant: 'Cấp đông nhanh (IQF)',
-      quantityLabel: 'x2kg',
+      quantityLabel: 'x200 con',
       unitPriceLabel: '780.000₫',
       totalLabel: '1.560.000₫',
       primaryAction: 'MUA LẠI',
@@ -110,12 +112,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       ? _orders
       : _orders.where((o) => o.filter == _filter).toList();
 
-  void _openDetail() {
-    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const OrderDetailScreen()),
-    );
-  }
+  void _openDetail() => context.push(AppRoutes.orderDetail);
 
   @override
   Widget build(BuildContext context) {

@@ -7,7 +7,8 @@ class WalletRepository {
   WalletRepository(this._api);
 
   Future<WalletModel> getMyWallet() async {
-    final response = await _api.get('/wallets/my');
+    // BE: WalletController @GetMapping("/users/me/wallet")
+    final response = await _api.get('/users/me/wallet');
     final data = _api.parseData<Map<String, dynamic>>(response);
     return WalletModel.fromJson(data);
   }

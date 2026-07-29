@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -7,7 +10,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
-import '../orders/order_history_screen.dart';
 
 /// Màn Đặt hàng thành công (Stitch: Đặt hàng thành công Hoàn thiện).
 class CheckoutSuccessScreen extends StatelessWidget {
@@ -129,23 +131,13 @@ class CheckoutSuccessScreen extends StatelessWidget {
           AppButton(
             label: 'Xem đơn hàng',
             icon: Icons.receipt_long,
-            onPressed: () {
-              // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const OrderHistoryScreen(),
-                ),
-              );
-            },
+            onPressed: () => context.push(AppRoutes.orders),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
             label: 'Về trang chủ',
             variant: AppButtonVariant.softTeal,
-            onPressed: () {
-              // TODO(router): tạm dùng Navigator, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
+            onPressed: () => context.go(AppRoutes.home),
           ),
         ],
       ),

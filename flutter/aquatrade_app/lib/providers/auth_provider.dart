@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
-import '../services/secure_storage_service.dart';
-import '../data/models/user_model.dart';
-import '../data/models/auth_model.dart';
 
+import '../data/models/auth_model.dart';
+import '../data/models/user_model.dart';
+import '../data/repositories/auth_repository.dart';
+import '../shared_providers/role_provider.dart';
+
+/// Auth + JWT.
+/// - [login] / [register] → BE `/auth/*`, lưu token qua [AuthRepository]
+/// - [loadProfile] → `GET /users/me` + [RoleProvider.syncAccountRoleOnly]
+///   (không set canSell / SellerStatus)
 class AuthProvider with ChangeNotifier {
-  final AuthService _authService = AuthService();
-  final SecureStorageService _storage = SecureStorageService();
+  AuthProvider(this._repo);
+
+  final AuthRepository _repo;
 
   bool _isLoading = false;
-  String _errorMessage = '';
   UserModel? _currentUser;
   bool _isAuthenticated = false;
+  String _errorMessage = '';
 
   bool get isAuthenticated => _isAuthenticated;
   bool get isLoading => _isLoading;
@@ -19,88 +25,114 @@ class AuthProvider with ChangeNotifier {
   UserModel? get currentUser => _currentUser;
 
   Future<void> restoreSession() async {
-    final token = await _storage.getToken();
-    if (token != null && token.isNotEmpty) {
-      _isAuthenticated = true;
-      final roleStr = await _storage.getRole();
-      Role role = Role.BUYER;
-      if (roleStr == 'SELLER') role = Role.SELLER;
-      if (roleStr == 'ADMIN') role = Role.ADMIN;
-      
-      _currentUser = UserModel(
-        id: await _storage.getUserId() ?? '',
-        email: 'user@aquatrade.ai', // Will fetch real info later if needed
-        fullName: 'Người dùng',
-        role: role,
-        createdAt: DateTime.now(),
-      );
-      notifyListeners();
-    }
+    await loadProfile();
   }
 
-  Future<bool> login(String email, String password) async {
+  /// `GET /users/me`. Trả null nếu chưa login / BE down.
+  Future<UserModel?> loadProfile({RoleProvider? roles}) async {
     _isLoading = true;
     _errorMessage = '';
     notifyListeners();
-
     try {
-      final data = await _authService.login(email, password);
+      final user = await _repo.getCurrentUser();
+      _currentUser = user;
       _isAuthenticated = true;
-      
-      Role role = Role.BUYER;
-      if (data['role'] == 'SELLER') role = Role.SELLER;
-      if (data['role'] == 'ADMIN') role = Role.ADMIN;
-
-      _currentUser = UserModel(
-        id: data['userId'] ?? '',
-        email: email,
-        fullName: 'Người dùng (Demo)',
-        role: role,
-        createdAt: DateTime.now(),
-      );
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
+      roles?.syncAccountRoleOnly(_mapRole(user.role));
+      return user;
     } catch (e) {
       _errorMessage = e.toString();
+      return null;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      throw e;
     }
   }
 
-  Future<bool> register({
-    required String fullName,
-    required String email,
-    required String password,
+  static UserRole _mapRole(Role role) {
+    switch (role) {
+      case Role.SELLER:
+        return UserRole.seller;
+      case Role.ADMIN:
+        return UserRole.admin;
+      case Role.BUYER:
+        return UserRole.buyer;
+    }
+  }
+
+  /// `POST /auth/login` + JWT. [rememberMe] map BE `LoginRequest.rememberMe`.
+  Future<bool> login(
+    String email,
+    String password, {
+    bool rememberMe = false,
+    RoleProvider? roles,
   }) async {
     _isLoading = true;
     _errorMessage = '';
     notifyListeners();
 
     try {
-      await _authService.register(fullName, email, password);
-      _isLoading = false;
-      notifyListeners();
-      return true;
+      final res = await _repo.login(
+        email,
+        password,
+        rememberMe: rememberMe,
+      );
+      _isAuthenticated = res.token.isNotEmpty;
+      if (_isAuthenticated) {
+        await loadProfile(roles: roles);
+      }
+      return _isAuthenticated;
     } catch (e) {
       _errorMessage = e.toString();
+      _isAuthenticated = false;
+      return false;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      throw e;
+    }
+  }
+
+  /// `POST /auth/register` + lưu JWT (AuthResponse).
+  Future<bool> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required Role role,
+    String? companyName,
+    RoleProvider? roles,
+  }) async {
+    _isLoading = true;
+    _errorMessage = '';
+    notifyListeners();
+
+    try {
+      final res = await _repo.register(
+        fullName: fullName,
+        email: email,
+        password: password,
+        role: role,
+        companyName: companyName,
+      );
+      _isAuthenticated = res.token.isNotEmpty;
+      if (_isAuthenticated) {
+        await loadProfile(roles: roles);
+      }
+      return _isAuthenticated;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isAuthenticated = false;
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
   Future<void> logout() async {
-    _isLoading = true;
-    notifyListeners();
     try {
-      await _authService.logout();
+      await _repo.logout();
     } catch (_) {}
     _isAuthenticated = false;
     _currentUser = null;
-    _isLoading = false;
     notifyListeners();
   }
 }

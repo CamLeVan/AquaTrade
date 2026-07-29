@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -132,10 +135,7 @@ class CheckoutErrorSystemScreen extends StatelessWidget {
           AppButton(
             label: 'Quay lại giỏ hàng',
             leadingIcon: Icons.shopping_cart_outlined,
-            onPressed: () {
-              // TODO(router): tạm pop về giỏ; sau gắn route cart.
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
+            onPressed: () => context.go(AppRoutes.cart),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(

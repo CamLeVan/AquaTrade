@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -134,7 +136,7 @@ class _MyShopViewState extends State<MyShopView> {
         statusPulse: true,
         timeAgo: '10 phút trước',
         productName: 'Tôm Sú (Size 15-20)',
-        quantity: '5.0 kg',
+        quantity: '5 con',
         price: '2,450,000 đ',
         actionLabel: 'Xác nhận đơn',
         actionPrimary: true,
@@ -148,7 +150,7 @@ class _MyShopViewState extends State<MyShopView> {
         statusType: StatusChipType.tertiary,
         timeAgo: '45 phút trước',
         productName: 'Cá Chẽm Tươi',
-        quantity: '2.0 kg',
+        quantity: '2 con',
         price: '700,000 đ',
         actionLabel: 'Cập nhật vận chuyển',
         assetPath: 'assets/images/market/ca_hoi.jpg',
@@ -162,7 +164,7 @@ class _MyShopViewState extends State<MyShopView> {
         statusPulse: true,
         timeAgo: '2 giờ trước',
         productName: 'Tôm Sú (Size 15-20)',
-        quantity: '10.0 kg',
+        quantity: '10 con',
         price: '4,900,000 đ',
         actionLabel: 'Kiểm tra lộ trình',
         assetPath: 'assets/images/market/tom_su.jpg',
@@ -198,7 +200,7 @@ class _MyShopViewState extends State<MyShopView> {
       const SizedBox(height: AppSpacing.md),
       const ManagedProductCard(
         name: 'Tôm Sú Xuất Khẩu (Size 15-20)',
-        stock: '120 kg',
+        stock: '120 con',
         price: '490,000 đ',
         statusLabel: 'Đang hiển thị',
         assetPath: 'assets/images/market/tom_su.jpg',
@@ -206,7 +208,7 @@ class _MyShopViewState extends State<MyShopView> {
       const SizedBox(height: AppSpacing.md),
       const ManagedProductCard(
         name: 'Cá Chẽm Tươi Sống',
-        stock: '0 kg',
+        stock: '0 con',
         price: '350,000 đ',
         statusLabel: 'Hết hàng',
         outOfStock: true,
@@ -353,6 +355,7 @@ class _MyShopViewState extends State<MyShopView> {
       children: [
         PressableScale(
           pressedScale: 0.95,
+          onTap: () => context.push(AppRoutes.createListing),
           child: Container(
             width: 56,
             height: 56,

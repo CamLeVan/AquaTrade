@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -203,22 +206,14 @@ class TopupSuccessScreen extends StatelessWidget {
           AppButton(
             label: 'Về trang chủ',
             uppercase: true,
-            onPressed: () {
-              // TODO(router): tạm dùng Navigator, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
+            onPressed: () => context.go(AppRoutes.home),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
             label: 'Xem lịch sử giao dịch',
             uppercase: true,
             variant: AppButtonVariant.softTeal,
-            onPressed: () {
-              // TODO(router): tạm pop về Ví; sau gắn route lịch sử.
-              final nav = Navigator.of(context);
-              nav.pop(); // Success → Topup (hoặc catalog)
-              if (nav.canPop()) nav.pop(); // Topup → Wallet
-            },
+            onPressed: () => context.go(AppRoutes.wallet),
           ),
         ],
       ),

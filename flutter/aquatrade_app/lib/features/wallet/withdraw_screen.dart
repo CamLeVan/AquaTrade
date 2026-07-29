@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -7,7 +10,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
-import 'withdraw_success_screen.dart';
 
 /// Màn Rút tiền — Seller only (Stitch: Rút Tiền Seller Only).
 /// Preview mock — BE chưa có withdraw API.
@@ -102,16 +104,9 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                 label: 'Xác nhận rút tiền',
                 uppercase: true,
                 onPressed: _amount > 0 && _amount <= _available
-                    ? () {
-                        // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => WithdrawSuccessScreen(
-                              amountLabel: _format(_amount),
-                            ),
-                          ),
-                        );
-                      }
+                    ? () => context.push(
+                          '${AppRoutes.walletWithdrawSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
+                        )
                     : null,
               ),
             ],

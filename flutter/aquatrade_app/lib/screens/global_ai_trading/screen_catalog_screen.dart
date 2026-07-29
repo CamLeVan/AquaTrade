@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../data/models/listing_model.dart';
 import 'admin_console_screen.dart';
+import 'create_listing_screen.dart';
+import 'marketplace_screen.dart';
+import 'payment_status_screen.dart';
 import 'ai_analysis_screen.dart';
 import 'alerts_screen.dart';
 import 'asset_detail_screen.dart';
@@ -24,35 +28,35 @@ import 'wallet_funding_screen.dart';
 class ScreenCatalogScreen extends StatelessWidget {
   const ScreenCatalogScreen({super.key});
 
-  static const groups = <_CatalogGroup>[
+  static final groups = <_CatalogGroup>[
     _CatalogGroup(
-      'Trading',
+      'Chợ & Sản phẩm',
       [
-        _CatalogItem('Exchange', ExchangeScreen.new),
+        _CatalogItem('Marketplace', MarketplaceScreen.new),
+        _CatalogItem('Asset Detail', () => AssetDetailScreen(listing: _previewListing)),
+        _CatalogItem('Create Listing', CreateListingScreen.new),
         _CatalogItem('Create Order', CreateOrderScreen.new),
+        _CatalogItem('Payment Status', () => const PaymentStatusScreen(isSuccess: true)),
         _CatalogItem('Trade Tickets', TradeTicketsScreen.new),
         _CatalogItem('Wallet Funding', WalletFundingScreen.new),
       ],
     ),
     _CatalogGroup(
-      'Market Intelligence',
+      'Thị trường & Nội dung',
       [
         _CatalogItem('Market Trends', MarketTrendsScreen.new),
         _CatalogItem('Alerts', AlertsScreen.new),
         _CatalogItem('News Feed', NewsFeedScreen.new),
         _CatalogItem('Content Hub', ContentHubScreen.new),
+        _CatalogItem('AI Analysis', () => const AiAnalysisScreen()),
       ],
     ),
     _CatalogGroup(
-      'Portfolio & Risk',
+      'Trang chủ & Vận hành',
       [
         _CatalogItem('Portfolio Dashboard', PortfolioDashboardScreen.new),
+        _CatalogItem('Exchange', ExchangeScreen.new),
         _CatalogItem('Risk Controls', RiskControlsScreen.new),
-      ],
-    ),
-    _CatalogGroup(
-      'Operations',
-      [
         _CatalogItem('Messages', MessagesScreen.new),
         _CatalogItem('User Directory', UserDirectoryScreen.new),
         _CatalogItem('Admin Console', AdminConsoleScreen.new),
@@ -60,7 +64,7 @@ class ScreenCatalogScreen extends StatelessWidget {
       ],
     ),
     _CatalogGroup(
-      'Account & Access',
+      'Tài khoản',
       [
         _CatalogItem('Login', LoginScreen.new),
         _CatalogItem('Register', RegisterScreen.new),
@@ -70,11 +74,32 @@ class ScreenCatalogScreen extends StatelessWidget {
     ),
   ];
 
+  static final _previewListing = ListingModel(
+    id: 'preview-listing',
+    title: 'Tôm sú size 20',
+    category: ListingCategory.TOM,
+    species: 'Tôm sú',
+    province: 'Cà Mau',
+    sizeMin: 18,
+    sizeMax: 22,
+    pricePerFish: 250000,
+    estimatedQuantity: 500,
+    availableQuantity: 500,
+    thumbnailUrl: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?w=800&auto=format&fit=crop&q=60',
+    status: ListingStatus.AVAILABLE,
+    sellerName: 'Trang trại Demo',
+    aiVerified: true,
+    aiHealthScore: 92,
+    qualityLabel: 'Loại A',
+    isFavorite: false,
+    createdAt: DateTime.now(),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Global AI Trading'),
+        title: const Text('AquaTrade UI Preview'),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),

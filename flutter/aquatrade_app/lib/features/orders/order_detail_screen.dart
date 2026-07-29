@@ -424,7 +424,7 @@ class OrderDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Trọng lượng: 2.5kg | Cắt lát: Mỏng',
+                  'Số lượng: 200 con | Size: 15-20',
                   style: AppTypography.caption.copyWith(fontSize: 11),
                 ),
                 const SizedBox(height: AppSpacing.xs),

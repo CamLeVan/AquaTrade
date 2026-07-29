@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
-import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/app_top_bar.dart';
-import '../cart/cart_screen.dart';
+import '../../core/router/app_routes.dart';
 import 'widgets/ai_analysis_panel.dart';
 import 'widgets/product_bottom_bar.dart';
 
 /// Màn Chi tiết sản phẩm (Figma node 2012:880 + Stitch "Chi Tiết Sản Phẩm").
-/// Dữ liệu đang là mẫu preview — khi nối backend thay bằng ProductModel.
+/// [listingId] đã nhận từ router; hydrate API sẽ làm ở bước tiếp theo — UI vẫn mock.
 class ProductDetailScreen extends StatefulWidget {
-  const ProductDetailScreen({super.key});
+  const ProductDetailScreen({super.key, this.listingId});
+
+  final String? listingId;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -39,21 +41,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ProductBottomBar(
-            onNegotiate: () {},
-            onAddToCart: () {
-              // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CartScreen()),
-              );
-            },
-            onBookmark: () {},
-          ),
-          AppBottomNav(currentIndex: 1, onTap: (_) {}),
-        ],
+      bottomNavigationBar: ProductBottomBar(
+        onNegotiate: () {},
+        onAddToCart: () => context.push(AppRoutes.cart),
+        onBookmark: () {},
       ),
       body: ListView(
         // Hero nằm ngay dưới top bar như Figma (top bar blur, không đè ảnh).
@@ -227,7 +218,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               const SizedBox(width: AppSpacing.xxs),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                child: Text('VND / KG',
+                child: Text('VND / CON',
                     style: AppTypography.sectionTitle
                         .copyWith(color: AppColors.textSecondary)),
               ),
@@ -288,9 +279,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _specsGrid() {
     const specs = [
-      ('KÍCH CỠ', '30 - 40 con/kg'),
+      ('KÍCH CỠ', '0.5 - 1.5 cm'),
       ('XUẤT XỨ', 'Cà Mau, VN'),
-      ('TRỌNG LƯỢNG', '1.0 KG (Tịnh)'),
+      ('SỐ LƯỢNG', '5.000 con'),
       ('NHIỆT ĐỘ', '0°C - 4°C'),
     ];
     return Column(
@@ -373,7 +364,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ),
       child: Text(
         '* GIÁ TRÊN CHƯA BAO GỒM PHÍ VẬN CHUYỂN VÀ THUẾ VAT. LIÊN HỆ BỘ PHẬN '
-        'KINH DOANH ĐỂ NHẬN BÁO GIÁ SỈ CHO SỐ LƯỢNG TRÊN 100KG.',
+        'KINH DOANH ĐỂ NHẬN BÁO GIÁ SỈ CHO SỐ LƯỢNG TRÊN 100 CON.',
         style: AppTypography.caption.copyWith(
           fontStyle: FontStyle.italic,
           letterSpacing: 0.5,

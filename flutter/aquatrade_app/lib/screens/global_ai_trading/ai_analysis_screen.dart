@@ -1,20 +1,21 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../../core/network/dio_client.dart';
-import '../../services/websocket_service.dart';
+
 import 'screen_scaffold.dart';
 
 class AiAnalysisScreen extends StatefulWidget {
+  const AiAnalysisScreen({super.key, this.orderId = 'preview'});
+
   final String orderId;
-  const AiAnalysisScreen({super.key, required this.orderId});
 
   @override
   State<AiAnalysisScreen> createState() => _AiAnalysisScreenState();
 }
 
 class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
-  final WebsocketService _wsService = WebsocketService();
-  Timer? _pollingTimer;
+  Timer? _previewTimer;
+  int _tick = 0;
 
   bool _isAnalyzing = true;
   int _currentFishCount = 0;
@@ -22,62 +23,43 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   String _healthStatus = 'Đang phân tích...';
   String _message = 'AI đang quét hình ảnh';
 
-  // Chứa kết quả hoàn tất
   Map<String, dynamic>? _finalProofData;
 
   @override
   void initState() {
     super.initState();
-    _startAiProcess();
+    _startPreviewSimulation();
   }
 
-  void _startAiProcess() async {
-    // 1. Gọi Core Backend để bắt đầu (có thể provider đã gọi trước khi đẩy sang màn này, ở đây gọi phụ trợ nếu cần)
-    // 2. Kết nối WebSocket
-    _wsService.onAiAnalysisComplete = (data) {
-      if (mounted) {
+  void _startPreviewSimulation() {
+    _previewTimer = Timer.periodic(const Duration(milliseconds: 800), (timer) {
+      if (!mounted) return;
+
+      setState(() {
+        _tick++;
+        _currentFishCount = 120 + (_tick * 15);
+        _biomass = 45.5 + (_tick * 2.3);
+        _healthStatus = _tick < 4 ? 'Đang phân tích...' : 'Khỏe mạnh';
+        _message = 'AI đang quét hình ảnh (${_tick + 1}/5)';
+      });
+
+      if (_tick >= 4) {
+        timer.cancel();
         setState(() {
           _isAnalyzing = false;
-          _finalProofData = data;
+          _finalProofData = {
+            'aiFishCount': _currentFishCount,
+            'proofHash': '0xPREVIEW_${widget.orderId}',
+          };
           _message = 'Phân tích hoàn tất!';
         });
-      }
-      _pollingTimer?.cancel();
-    };
-    
-    _wsService.connect();
-    // Đợi connect xong đăng ký topic (có thể delay 1s)
-    Future.delayed(const Duration(seconds: 1), () {
-      _wsService.subscribeToOrder(widget.orderId);
-    });
-
-    // 3. Polling AI Service mỗi 1 giây
-    _pollingTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      if (!_isAnalyzing) {
-        timer.cancel();
-        return;
-      }
-      try {
-        final response = await DioClient.aiDio.get('/ai/v1/jobs/status/${widget.orderId}');
-        if (response.statusCode == 200) {
-          final data = response.data;
-          setState(() {
-            _currentFishCount = data['count'] ?? _currentFishCount;
-            _biomass = (data['biomass'] as num?)?.toDouble() ?? _biomass;
-            _healthStatus = data['health_status'] ?? _healthStatus;
-            _message = data['message'] ?? _message;
-          });
-        }
-      } catch (e) {
-        print('Polling error: $e');
       }
     });
   }
 
   @override
   void dispose() {
-    _pollingTimer?.cancel();
-    _wsService.disconnect();
+    _previewTimer?.cancel();
     super.dispose();
   }
 
@@ -131,7 +113,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
-        _buildMetricRow('Sinh khối (Biomass)', '${_biomass} kg'),
+        _buildMetricRow('Sinh khối (Biomass)', '${_biomass.toStringAsFixed(1)} kg'),
         const SizedBox(height: 8),
         _buildMetricRow('Tình trạng', _healthStatus),
       ],

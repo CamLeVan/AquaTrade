@@ -12,7 +12,7 @@ class MarketProductCard extends StatelessWidget {
     super.key,
     required this.name,
     required this.price,
-    this.unit = '/kg',
+    this.unit = '/con',
     required this.aiBadge,
     this.isWarning = false,
     this.assetPath,

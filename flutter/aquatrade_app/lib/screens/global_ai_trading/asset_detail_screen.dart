@@ -246,7 +246,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> with SingleTicker
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => CreateOrderScreen(initialListingId: widget.listing.id),
+                              builder: (_) => const CreateOrderScreen(),
                             ),
                           );
                         },

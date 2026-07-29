@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
-import '../../providers/listing_provider.dart';
-import '../../data/models/listing_model.dart';
-import '../../data/repositories/file_repository.dart';
-import '../../data/services/remote/api_service.dart'; // Tuỳ vào cách bạn khởi tạo FileRepository
 
 class CreateListingScreen extends StatefulWidget {
   const CreateListingScreen({super.key});
@@ -31,21 +26,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     
     if (image != null) {
       setState(() => _isUploading = true);
-      try {
-        // Tạm khởi tạo FileRepository từ API Service toàn cục (Bạn có thể inject thông qua GetIt/Provider)
-        final apiService = ApiService(); 
-        final fileRepo = FileRepository(apiService);
-        
-        final url = await fileRepo.uploadFile(image.path);
-        setState(() {
-          _uploadedImageUrl = url;
-        });
-      } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi upload: $e')));
-      } finally {
-        setState(() => _isUploading = false);
-      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      setState(() {
+        _uploadedImageUrl = 'https://images.unsplash.com/photo-1544943910-4c1dc44aabef?w=800&auto=format&fit=crop&q=60';
+        _isUploading = false;
+      });
     }
   }
 
@@ -189,24 +175,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton(
-            onPressed: () async {
+            onPressed: () {
               if (_formKey.currentState!.validate()) {
-                final listing = ListingModel(
-                  id: '',
-                  title: _titleController.text,
-                  description: _descriptionController.text,
-                  pricePerFish: double.tryParse(_priceController.text) ?? 0,
-                  availableQuantity: int.tryParse(_quantityController.text) ?? 0,
-                  thumbnailUrl: _uploadedImageUrl,
-                  status: ListingStatus.ACTIVE,
-                  createdAt: DateTime.now(),
-                  sellerId: 'me',
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('UI Preview: form hợp lệ')),
                 );
-                
-                await context.read<ListingProvider>().createListing(listing);
-                if (mounted) {
-                  Navigator.pop(context);
-                }
+                Navigator.pop(context);
               }
             },
             style: ElevatedButton.styleFrom(

@@ -13,12 +13,16 @@ class MarketSearchFilter extends StatelessWidget {
     this.filters = const ['Danh mục', 'Giá', 'Xuất xứ', 'Điểm sức khỏe'],
     this.activeFilter = 0,
     this.onFilterTap,
+    this.searchController,
+    this.onSearchChanged,
   });
 
   final String hint;
   final List<String> filters;
   final int activeFilter;
   final ValueChanged<int>? onFilterTap;
+  final TextEditingController? searchController;
+  final ValueChanged<String>? onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +43,8 @@ class MarketSearchFilter extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: TextField(
+                  controller: searchController,
+                  onChanged: onSearchChanged,
                   style: AppTypography.body.copyWith(color: AppColors.textPrimary),
                   decoration: InputDecoration(
                     isCollapsed: true,

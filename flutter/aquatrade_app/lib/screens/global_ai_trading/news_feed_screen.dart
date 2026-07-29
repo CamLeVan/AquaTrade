@@ -99,7 +99,7 @@ class _NewsFeedScreenState extends State<NewsFeedScreen> {
               else
                 ...provider.posts.map((post) {
                   return _buildNewsItem(
-                    post.thumbnailUrl ?? 'https://via.placeholder.com/150',
+                    post.featuredImageUrl ?? 'https://via.placeholder.com/150',
                     'Tin tức',
                     post.title,
                     'Gần đây',

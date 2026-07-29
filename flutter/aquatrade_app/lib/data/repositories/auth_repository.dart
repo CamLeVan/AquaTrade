@@ -7,13 +7,23 @@ class AuthRepository {
 
   AuthRepository(this._api);
 
-  Future<AuthResponse> login(String email, String password) async {
+  Future<AuthResponse> login(
+    String email,
+    String password, {
+    bool rememberMe = false,
+  }) async {
     final response = await _api.post('/auth/login', data: {
       'email': email,
       'password': password,
+      'rememberMe': rememberMe,
     });
     final data = _api.parseData<Map<String, dynamic>>(response);
-    return AuthResponse.fromJson(data);
+    final auth = AuthResponse.fromJson(data);
+    await _api.saveAuthTokens(
+      token: auth.token,
+      refreshToken: auth.refreshToken,
+    );
+    return auth;
   }
 
   Future<AuthResponse> register({
@@ -31,7 +41,13 @@ class AuthRepository {
       if (companyName != null && companyName.isNotEmpty) 'companyName': companyName,
     });
     final data = _api.parseData<Map<String, dynamic>>(response);
-    return AuthResponse.fromJson(data);
+    final auth = AuthResponse.fromJson(data);
+    // Register cũng trả JWT — lưu để vào app ngay (khớp web).
+    await _api.saveAuthTokens(
+      token: auth.token,
+      refreshToken: auth.refreshToken,
+    );
+    return auth;
   }
 
   Future<AuthResponse> refreshToken(String refreshToken) async {
@@ -43,7 +59,11 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    await _api.post('/auth/logout');
+    try {
+      await _api.post('/auth/logout');
+    } finally {
+      await _api.clearAuthTokens();
+    }
   }
 
   Future<UserModel> getCurrentUser() async {

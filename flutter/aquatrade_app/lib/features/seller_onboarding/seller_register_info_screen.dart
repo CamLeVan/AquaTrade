@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -7,7 +10,6 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_top_bar.dart';
-import 'seller_register_verify_screen.dart';
 import 'widgets/onboarding_stepper.dart';
 
 /// Bước 1 luồng đăng ký người bán: thông tin gian hàng + tài khoản nhận tiền.
@@ -170,12 +172,7 @@ class _SellerRegisterInfoScreenState extends State<SellerRegisterInfoScreen> {
         label: 'Tiếp tục xác thực',
         icon: Icons.arrow_forward,
         onPressed: () {
-          // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const SellerRegisterVerifyScreen(),
-            ),
-          );
+          context.push(AppRoutes.sellerRegisterVerify);
         },
       ),
     );

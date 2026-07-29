@@ -35,7 +35,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       ),
       body: Consumer<ListingProvider>(
         builder: (context, provider, child) {
-          if (provider.isLoading && provider.listings.isEmpty) {
+          if (provider.state == ListingState.loading && provider.listings.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
 

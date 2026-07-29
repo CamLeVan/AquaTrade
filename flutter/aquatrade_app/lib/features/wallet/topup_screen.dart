@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
 import 'package:flutter/services.dart';
+
+import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -7,7 +11,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
-import 'topup_success_screen.dart';
 
 /// Màn Nạp tiền vào ví (Stitch: Nạp Tiền Vào Ví chuẩn hóa màu).
 class TopupScreen extends StatefulWidget {
@@ -89,15 +92,9 @@ class _TopupScreenState extends State<TopupScreen> {
             label: 'Xác nhận nạp tiền',
             uppercase: true,
             onPressed: _amount > 0
-                ? () {
-                    // TODO(router): tạm dùng Navigator.push, sẽ chuyển sang go_router ở Bước 3.
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            TopupSuccessScreen(amountLabel: _format(_amount)),
-                      ),
-                    );
-                  }
+                ? () => context.push(
+                      '${AppRoutes.walletTopupSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
+                    )
                 : null,
           ),
         ),

@@ -78,6 +78,7 @@ flutter:
     - assets/images/dashboard/
     - assets/images/market/
     - assets/images/account/
+    - assets/images/auth/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

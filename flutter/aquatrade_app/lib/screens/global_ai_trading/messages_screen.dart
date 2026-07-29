@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../providers/chat_provider.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -34,12 +32,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           IconButton(icon: const Icon(Icons.search, color: Colors.black87), onPressed: () {}),
         ],
       ),
-      body: Consumer<ChatProvider>(
-        builder: (context, provider, child) {
-          // TODO: Nếu đây là màn hình Inbox (Danh sách người chat), bạn cần tạo InboxProvider riêng
-          // Tạm thời hiển thị Dummy data kết hợp Provider
-          
-          return ListView.separated(
+      body: ListView.separated(
             itemCount: 10,
             separatorBuilder: (context, index) => const Divider(height: 1, indent: 80),
             itemBuilder: (context, index) {
@@ -96,9 +89,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 },
               );
             },
-          );
-        }
-      ),
+          ),
     );
   }
 }
