@@ -29,21 +29,16 @@ public class ListingServiceImpl implements ListingService {
     private final OrderRepository orderRepository;
 
     @Override
-    public List<ListingDto> getAllListings(String province, String species) {
-        List<Listing> listings;
+    public List<ListingDto> getAllListings(String province, String species, String sellerId) {
         ListingStatus activeStatus = ListingStatus.AVAILABLE;
+        List<Listing> listings = listingRepository.findByStatus(activeStatus);
 
-        if (province != null && species != null) {
-            listings = listingRepository.findByProvinceAndSpeciesAndStatus(province, species, activeStatus);
-        } else if (province != null) {
-            listings = listingRepository.findByProvinceAndStatus(province, activeStatus);
-        } else if (species != null) {
-            listings = listingRepository.findBySpeciesAndStatus(species, activeStatus);
-        } else {
-            listings = listingRepository.findByStatus(activeStatus);
-        }
-
-        return listings.stream().map(this::mapToDto).collect(Collectors.toList());
+        return listings.stream()
+                .filter(l -> province == null || province.trim().isEmpty() || l.getProvince().equalsIgnoreCase(province.trim()))
+                .filter(l -> species == null || species.trim().isEmpty() || l.getSpecies().equalsIgnoreCase(species.trim()))
+                .filter(l -> sellerId == null || sellerId.trim().isEmpty() || l.getSeller().getId().toString().equals(sellerId.trim()))
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -71,9 +66,19 @@ public class ListingServiceImpl implements ListingService {
                 .estimatedQuantity(request.getEstimatedQuantity())
                 .availableQuantity(request.getEstimatedQuantity())
                 .thumbnailUrl(request.getThumbnailUrl())
+                .description(request.getDescription())
                 .status(ListingStatus.PENDING_REVIEW)
                 .seller(seller)
                 .build();
+
+        if (request.getImageUrls() != null) {
+            for (String url : request.getImageUrls()) {
+                listing.addImage(com.aquatrade.core.domain.ListingImage.builder()
+                        .imageUrl(url)
+                        .isThumbnail(url.equals(request.getThumbnailUrl()))
+                        .build());
+            }
+        }
 
         listing = listingRepository.saveAndFlush(listing);
         log.info("Listing mới: {} - Seller: {}", listing.getTitle(), seller.getFullName());
@@ -101,7 +106,50 @@ public class ListingServiceImpl implements ListingService {
         return mapToDto(listingRepository.save(listing));
     }
 
+    @Override
+    public ListingDto updateListing(UUID id, ListingDto.CreateListingRequest request) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tin đăng với ID: " + id));
+
+        // Chỉ cho phép chủ sở hữu (Seller) sửa tin đăng của chính mình
+        UUID currentUserId = (UUID) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (!listing.getSeller().getId().equals(currentUserId)) {
+            throw new IllegalArgumentException("Bạn không có quyền chỉnh sửa tin đăng này.");
+        }
+
+        listing.setTitle(request.getTitle());
+        listing.setCategory(request.getCategory());
+        listing.setSpecies(request.getSpecies());
+        listing.setProvince(request.getProvince());
+        listing.setSizeMin(request.getSizeMin());
+        listing.setSizeMax(request.getSizeMax());
+        listing.setPricePerFish(request.getPricePerFish());
+        listing.setEstimatedQuantity(request.getEstimatedQuantity());
+        listing.setAvailableQuantity(request.getEstimatedQuantity()); // Cập nhật lại số lượng có sẵn
+        listing.setThumbnailUrl(request.getThumbnailUrl());
+        listing.setDescription(request.getDescription());
+
+        // Cập nhật bộ sưu tập ảnh (ListingImages)
+        listing.getImages().clear();
+        if (request.getImageUrls() != null) {
+            for (String url : request.getImageUrls()) {
+                listing.addImage(com.aquatrade.core.domain.ListingImage.builder()
+                        .imageUrl(url)
+                        .isThumbnail(url.equals(request.getThumbnailUrl()))
+                        .build());
+            }
+        }
+
+        listing = listingRepository.save(listing);
+        log.info("Cập nhật thành công tin đăng ID: {}", id);
+        return mapToDto(listing);
+    }
+
     private ListingDto mapToDto(Listing entity) {
+        List<String> urls = entity.getImages() != null 
+                ? entity.getImages().stream().map(com.aquatrade.core.domain.ListingImage::getImageUrl).collect(Collectors.toList())
+                : java.util.Collections.emptyList();
+
         return ListingDto.builder()
                 .id(entity.getId().toString())
                 .title(entity.getTitle())
@@ -117,6 +165,8 @@ public class ListingServiceImpl implements ListingService {
                 .status(entity.getStatus())
                 .sellerName(entity.getSeller().getFullName())
                 .sellerId(entity.getSeller().getId().toString())
+                .description(entity.getDescription())
+                .imageUrls(urls)
                 .createdAt(entity.getCreatedAt())
                 .build();
     }

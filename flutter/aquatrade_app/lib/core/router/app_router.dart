@@ -21,8 +21,10 @@ import '../../features/shell/app_shell.dart';
 import '../../features/wallet/topup_screen.dart';
 import '../../features/wallet/topup_success_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
+import '../../features/chat/chat_screen.dart';
 import '../../features/wallet/withdraw_screen.dart';
 import '../../features/wallet/withdraw_success_screen.dart';
+import '../../features/admin/admin_console_screen.dart';
 import 'app_routes.dart';
 import 'preview_catalog_screen.dart';
 
@@ -64,7 +66,7 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
             routes: [
               GoRoute(
                 path: AppRoutes.chat,
-                builder: (context, state) => const ChatPlaceholderScreen(),
+                builder: (context, state) => const ChatScreen(),
               ),
             ],
           ),
@@ -109,6 +111,10 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
       GoRoute(
         path: AppRoutes.cart,
         builder: (context, state) => const CartScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminConsole,
+        builder: (context, state) => const AdminConsoleScreen(),
       ),
       GoRoute(
         path: AppRoutes.checkout,

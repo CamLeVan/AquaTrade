@@ -15,6 +15,7 @@ import '../../providers/listing_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/status_chip.dart';
 import 'widgets/activity_item.dart';
 import 'widgets/ai_insight_card.dart';
@@ -129,6 +130,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHero(bool showSellerDashboard, SellerStatsModel? stats) {
+    final auth = context.watch<AuthProvider>();
+    final isAuthenticated = auth.isAuthenticated;
+    final displayName = isAuthenticated && _displayName.isNotEmpty ? _displayName : 'Khách';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: Column(
@@ -140,9 +145,9 @@ class _HomeScreenState extends State<HomeScreen> {
             text: TextSpan(
               style: AppTypography.heading,
               children: [
-                const TextSpan(text: 'Xin chào , '),
+                const TextSpan(text: 'Xin chào, '),
                 TextSpan(
-                  text: _displayName,
+                  text: displayName,
                   style:
                       AppTypography.heading.copyWith(color: AppColors.primary),
                 ),
@@ -151,9 +156,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(
-            showSellerDashboard
-                ? 'Theo dõi thị trường thủy sản và tối ưu hoạt động kinh doanh.'
-                : 'Theo dõi thị trường và quản lý các đơn mua của bạn.',
+            !isAuthenticated
+                ? 'Sàn giao dịch thủy sản tươi sống và đếm cá AI hàng đầu Việt Nam.'
+                : showSellerDashboard
+                    ? 'Theo dõi thị trường thủy sản và tối ưu hoạt động kinh doanh.'
+                    : 'Theo dõi thị trường và quản lý các đơn mua của bạn.',
             style: AppTypography.body,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -163,57 +170,74 @@ class _HomeScreenState extends State<HomeScreen> {
                 : 'Giá tôm thẻ chân trắng dự kiến giảm 15% tuần tới. Đây là thời điểm tốt để đặt mua.',
           ),
           const SizedBox(height: AppSpacing.md),
-          _buildStatsGrid(showSellerDashboard, stats),
+          _buildStatsGrid(showSellerDashboard, stats, isAuthenticated),
         ],
       ),
     );
   }
 
-  Widget _buildStatsGrid(bool showSellerDashboard, SellerStatsModel? stats) {
-    // Seller: totalSales / pendingOrders / shopRating (label "Đánh giá shop" — KHÔNG phải AI %).
-    // Buyer: mock tạm cho đến khi có home-summary BE.
-    final List<StatCard> cards = showSellerDashboard
-        ? [
+  Widget _buildStatsGrid(bool showSellerDashboard, SellerStatsModel? stats, bool isAuthenticated) {
+    final List<StatCard> cards = !isAuthenticated
+        ? const [
             StatCard(
-              icon: Icons.payments,
-              label: 'Tổng doanh số',
-              value: stats != null
-                  ? AppFormatters.formatCurrency(stats.totalSales)
-                  : '3.562.500.000đ',
-            ),
-            StatCard(
-              icon: Icons.dynamic_feed,
+              icon: Icons.storefront,
               iconColor: AppColors.tertiary,
-              label: 'Giao dịch đang hoạt động',
-              value: stats != null ? '${stats.pendingOrders}' : '248',
-              delta: stats == null ? '+12%' : null,
+              label: 'Thủy sản niêm yết',
+              value: '1.250+',
             ),
             StatCard(
-              icon: Icons.star_rate_rounded,
-              label: 'Đánh giá shop',
-              value: stats != null
-                  ? stats.shopRating.toStringAsFixed(1)
-                  : '4.8',
+              icon: Icons.verified_user,
+              label: 'Trại nuôi xác thực',
+              value: '85+',
+            ),
+            StatCard(
+              icon: Icons.auto_awesome,
+              label: 'Độ chính xác AI',
+              value: '99.8%',
             ),
           ]
-        : const [
-            StatCard(
-              icon: Icons.local_shipping,
-              iconColor: AppColors.tertiary,
-              label: 'Đơn đang giao',
-              value: '3',
-            ),
-            StatCard(
-              icon: Icons.account_balance_wallet,
-              label: 'Chi tiêu tháng này',
-              value: '12.500.000đ',
-            ),
-            StatCard(
-              icon: Icons.bookmark,
-              label: 'Sản phẩm đã lưu',
-              value: '18',
-            ),
-          ];
+        : showSellerDashboard
+            ? [
+                StatCard(
+                  icon: Icons.payments,
+                  label: 'Tổng doanh số',
+                  value: stats != null
+                      ? AppFormatters.formatCurrency(stats.totalSales)
+                      : '3.562.500.000đ',
+                ),
+                StatCard(
+                  icon: Icons.dynamic_feed,
+                  iconColor: AppColors.tertiary,
+                  label: 'Giao dịch đang hoạt động',
+                  value: stats != null ? '${stats.pendingOrders}' : '248',
+                  delta: stats == null ? '+12%' : null,
+                ),
+                StatCard(
+                  icon: Icons.star_rate_rounded,
+                  label: 'Đánh giá shop',
+                  value: stats != null
+                      ? stats.shopRating.toStringAsFixed(1)
+                      : '4.8',
+                ),
+              ]
+            : const [
+                StatCard(
+                  icon: Icons.local_shipping,
+                  iconColor: AppColors.tertiary,
+                  label: 'Đơn đang giao',
+                  value: '3',
+                ),
+                StatCard(
+                  icon: Icons.account_balance_wallet,
+                  label: 'Chi tiêu tháng này',
+                  value: '12.500.000đ',
+                ),
+                StatCard(
+                  icon: Icons.bookmark,
+                  label: 'Sản phẩm đã lưu',
+                  value: '18',
+                ),
+              ];
 
     return Column(
       children: [
@@ -305,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: 200,
+          height: 220,
           child: PageView.builder(
             controller: _productsController,
             padEnds: false,
@@ -363,6 +387,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildRecentActivity(bool showSellerDashboard) {
+    final auth = context.watch<AuthProvider>();
+    final isAuthenticated = auth.isAuthenticated;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: Column(
@@ -370,46 +397,97 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Text('HOẠT ĐỘNG GẦN ĐÂY', style: AppTypography.sectionTitle),
           const SizedBox(height: AppSpacing.md),
-          const ActivityItem(
-            icon: Icons.shopping_cart,
-            iconBg: AppColors.primary10,
-            iconColor: AppColors.primary,
-            title: 'Mua Sỉ Tôm Thẻ',
-            subtitle: '2 phút trước • Đơn hàng #7821',
-            statusLabel: 'Hoàn thành',
-            statusType: StatusChipType.success,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          // Activity copy theo Dashboard view — không dùng canSell (tránh lộ quyền rút tiền).
-          if (showSellerDashboard)
-            const ActivityItem(
-              icon: Icons.account_balance_wallet,
-              iconBg: AppColors.infoBg,
-              iconColor: AppColors.infoText,
-              title: 'Yêu cầu Rút tiền',
-              subtitle: '1 giờ trước • TXN_99012',
-              statusLabel: 'Chờ duyệt',
-              statusType: StatusChipType.info,
+          if (!isAuthenticated)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                border: Border.all(color: AppColors.borderSoft),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary10,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.lock_outline, color: AppColors.primary, size: 24),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Đăng nhập tài khoản', style: AppTypography.itemTitle),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Đăng nhập để theo dõi lịch sử giao dịch và đơn hàng của bạn.',
+                          style: AppTypography.body.copyWith(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  PressableScale(
+                    onTap: () => context.push(AppRoutes.login),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      child: Text(
+                        'VÀO NAY',
+                        style: AppTypography.chip.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             )
-          else
+          else ...[
             const ActivityItem(
-              icon: Icons.local_shipping,
-              iconBg: AppColors.infoBg,
-              iconColor: AppColors.infoText,
-              title: 'Đơn hàng đang giao',
-              subtitle: '1 giờ trước • Đơn hàng #7830',
-              statusLabel: 'Đang giao',
-              statusType: StatusChipType.info,
+              icon: Icons.shopping_cart,
+              iconBg: AppColors.primary10,
+              iconColor: AppColors.primary,
+              title: 'Mua Sỉ Tôm Thẻ',
+              subtitle: '2 phút trước • Đơn hàng #7821',
+              statusLabel: 'Hoàn thành',
+              statusType: StatusChipType.success,
             ),
-          const SizedBox(height: AppSpacing.sm),
-          const ActivityItem(
-            icon: Icons.query_stats,
-            iconBg: AppColors.neutralBg,
-            iconColor: AppColors.textTertiary,
-            title: 'Báo cáo Thị trường AI',
-            subtitle: '3 giờ trước • Dự báo đã sẵn sàng',
-            showChevron: true,
-          ),
+            const SizedBox(height: AppSpacing.sm),
+            if (showSellerDashboard)
+              const ActivityItem(
+                icon: Icons.account_balance_wallet,
+                iconBg: AppColors.infoBg,
+                iconColor: AppColors.infoText,
+                title: 'Yêu cầu Rút tiền',
+                subtitle: '1 giờ trước • TXN_99012',
+                statusLabel: 'Chờ duyệt',
+                statusType: StatusChipType.info,
+              )
+            else
+              const ActivityItem(
+                icon: Icons.local_shipping,
+                iconBg: AppColors.infoBg,
+                iconColor: AppColors.infoText,
+                title: 'Đơn hàng đang giao',
+                subtitle: '1 giờ trước • Đơn hàng #7830',
+                statusLabel: 'Đang giao',
+                statusType: StatusChipType.info,
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            const ActivityItem(
+              icon: Icons.query_stats,
+              iconBg: AppColors.neutralBg,
+              iconColor: AppColors.textTertiary,
+              title: 'Báo cáo Thị trường AI',
+              subtitle: '3 giờ trước • Dự báo đã sẵn sàng',
+              showChevron: true,
+            ),
+          ],
         ],
       ),
     );

@@ -261,4 +261,8 @@ class ApiService {
   Future<Response<dynamic>> delete(String path) async {
     return _requestWithRetry(() => _dio.delete<dynamic>(path));
   }
+
+  Future<Response<dynamic>> patch(String path, {dynamic data}) async {
+    return _requestWithRetry(() => _dio.patch<dynamic>(path, data: data));
+  }
 }

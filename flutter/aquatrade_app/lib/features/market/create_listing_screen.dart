@@ -3,11 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/models/listing_model.dart';
+import '../../providers/listing_provider.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
@@ -15,7 +17,6 @@ import '../../widgets/app_top_bar.dart';
 
 /// Form đăng sản phẩm — field khớp BE `ListingDto.CreateListingRequest`
 /// và mock web `AquaFront/.../Postings.jsx`.
-/// Preview: submit → snackbar (chưa POST cho đến khi có auth seller).
 class CreateListingScreen extends StatefulWidget {
   const CreateListingScreen({super.key});
 
@@ -69,17 +70,50 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Đã chuẩn bị tin đăng (UI). Nối POST /listings khi có đăng nhập Seller.',
-        ),
-      ),
-    );
-    context.pop();
+    try {
+      final listing = ListingModel(
+        id: '',
+        title: _title.text.trim(),
+        species: _species.text.trim(),
+        category: _category,
+        province: _province.text.trim().isNotEmpty ? _province.text.trim() : 'Đà Nẵng',
+        sizeMin: double.tryParse(_sizeMin.text) ?? 10.0,
+        sizeMax: double.tryParse(_sizeMax.text) ?? 20.0,
+        pricePerFish: double.tryParse(_price.text) ?? 5000,
+        estimatedQuantity: int.tryParse(_qty.text) ?? 10,
+        availableQuantity: int.tryParse(_qty.text) ?? 10,
+        thumbnailUrl: '',
+        status: ListingStatus.AVAILABLE,
+        sellerId: '',
+        sellerName: '',
+        aiVerified: false,
+        aiHealthScore: 90,
+        qualityLabel: 'TƯƠI SỐNG',
+        isFavorite: false,
+        createdAt: DateTime.now(),
+      );
+
+      await context.read<ListingProvider>().createListing(listing);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đăng bán thành công!')),
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi đăng bán: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
   }
 
   @override

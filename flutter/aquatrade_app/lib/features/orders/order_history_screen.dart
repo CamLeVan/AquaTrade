@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/order_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/status_chip.dart';
@@ -52,6 +54,13 @@ class OrderHistoryScreen extends StatefulWidget {
 }
 
 class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<OrderProvider>().fetchMyOrders();
+    });
+  }
   static const _filters = [
     (OrderStatusFilter.all, 'TẤT CẢ'),
     (OrderStatusFilter.awaitingPayment, 'CHỜ THANH TOÁN'),
@@ -106,17 +115,18 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     ),
   ];
 
-  OrderStatusFilter _filter = OrderStatusFilter.all;
-
-  List<_OrderMock> get _visible => _filter == OrderStatusFilter.all
-      ? _orders
-      : _orders.where((o) => o.filter == _filter).toList();
+  OrderStatusFilter _selectedFilter = OrderStatusFilter.all;
 
   void _openDetail() => context.push(AppRoutes.orderDetail);
 
   @override
   Widget build(BuildContext context) {
-    final items = _visible;
+    final auth = context.watch<AuthProvider>();
+    final items = _orders.where((o) {
+      if (_selectedFilter == OrderStatusFilter.all) return true;
+      return o.filter == _selectedFilter;
+    }).toList();
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
@@ -133,7 +143,41 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       body: Column(
         children: [
           _filterBar(),
-          Expanded(
+          if (!auth.isAuthenticated)
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.lock_outline, size: 64, color: AppColors.primary),
+                      const SizedBox(height: AppSpacing.md),
+                      Text('Bạn chưa đăng nhập', style: AppTypography.itemTitle.copyWith(fontSize: 18)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Vui lòng đăng nhập để xem lịch sử đơn hàng của bạn.',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      ElevatedButton(
+                        onPressed: () => context.push(AppRoutes.login),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('ĐĂNG NHẬP NGAY'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
@@ -210,9 +254,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
         itemBuilder: (context, i) {
           final (value, label) = _filters[i];
-          final active = _filter == value;
+          final active = _selectedFilter == value;
           return PressableScale(
-            onTap: () => setState(() => _filter = value),
+            onTap: () => setState(() => _selectedFilter = value),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               alignment: Alignment.center,

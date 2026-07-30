@@ -35,4 +35,6 @@ abstract final class AppRoutes {
   static const sellerRegisterInfo = '/seller/register/info';
   static const sellerRegisterVerify = '/seller/register/verify';
   static const sellerRegisterTerms = '/seller/register/terms';
+
+  static const adminConsole = '/admin/console';
 }

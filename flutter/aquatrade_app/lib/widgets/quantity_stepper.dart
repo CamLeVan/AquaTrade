@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
 import 'animations.dart';
 
-/// Bộ tăng/giảm số lượng (-, giá trị, +) dùng chung.
-/// - Mặc định: bản lớn của màn Chi tiết sản phẩm (nút 32, có viền).
-/// - [dense]: bản gọn trong thẻ Giỏ hàng (nút 24, nền teal nhạt).
-class QuantityStepper extends StatelessWidget {
+/// Bộ tăng/giảm số lượng (-, nhập số trực tiếp, +) dùng chung.
+class QuantityStepper extends StatefulWidget {
   const QuantityStepper({
     super.key,
     required this.value,
@@ -23,17 +22,54 @@ class QuantityStepper extends StatelessWidget {
   final int min;
 
   @override
+  State<QuantityStepper> createState() => _QuantityStepperState();
+}
+
+class _QuantityStepperState extends State<QuantityStepper> {
+  late TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.value}');
+  }
+
+  @override
+  void didUpdateWidget(covariant QuantityStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      final currentTextVal = int.tryParse(_controller.text) ?? widget.min;
+      if (currentTextVal != widget.value) {
+        _controller.text = '${widget.value}';
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onSubmitted(String valStr) {
+    int parsed = int.tryParse(valStr) ?? widget.min;
+    if (parsed < widget.min) parsed = widget.min;
+    _controller.text = '$parsed';
+    widget.onChanged?.call(parsed);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final btnSize = dense ? 24.0 : 32.0;
-    final iconSize = dense ? 16.0 : 16.0;
+    final btnSize = widget.dense ? 24.0 : 32.0;
+    final iconSize = 16.0;
 
     return Container(
-      height: dense ? 32 : null,
-      padding: EdgeInsets.all(dense ? AppSpacing.xxs : 5),
+      height: widget.dense ? 32 : null,
+      padding: EdgeInsets.all(widget.dense ? AppSpacing.xxs : 5),
       decoration: BoxDecoration(
-        color: dense ? AppColors.imagePlaceholder : AppColors.segmentTrack,
+        color: widget.dense ? AppColors.imagePlaceholder : AppColors.segmentTrack,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: dense ? null : Border.all(color: AppColors.borderSoft),
+        border: widget.dense ? null : Border.all(color: AppColors.borderSoft),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -43,24 +79,48 @@ class QuantityStepper extends StatelessWidget {
             size: btnSize,
             iconSize: iconSize,
             color: AppColors.textSecondary,
-            onTap: value > min ? () => onChanged?.call(value - 1) : null,
+            onTap: widget.value > widget.min
+                ? () {
+                    final newVal = widget.value - 1;
+                    _controller.text = '$newVal';
+                    widget.onChanged?.call(newVal);
+                  }
+                : null,
           ),
           SizedBox(
-            width: dense ? 32 : 48,
-            child: Text(
-              '$value',
+            width: widget.dense ? 40 : 64,
+            child: TextField(
+              controller: _controller,
+              keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
-              style: dense
-                  ? AppTypography.body.copyWith(color: AppColors.textPrimary)
-                  : AppTypography.itemTitle.copyWith(fontSize: 14),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: widget.dense
+                  ? AppTypography.body.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold)
+                  : AppTypography.itemTitle.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                border: InputBorder.none,
+              ),
+              onChanged: (val) {
+                final parsed = int.tryParse(val);
+                if (parsed != null && parsed >= widget.min) {
+                  widget.onChanged?.call(parsed);
+                }
+              },
+              onSubmitted: _onSubmitted,
             ),
           ),
           _btn(
             icon: Icons.add,
             size: btnSize,
             iconSize: iconSize,
-            color: dense ? AppColors.textSecondary : AppColors.primary,
-            onTap: () => onChanged?.call(value + 1),
+            color: widget.dense ? AppColors.textSecondary : AppColors.primary,
+            onTap: () {
+              final newVal = widget.value + 1;
+              _controller.text = '$newVal';
+              widget.onChanged?.call(newVal);
+            },
           ),
         ],
       ),
@@ -80,7 +140,9 @@ class QuantityStepper extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: Icon(icon, size: iconSize, color: color),
+        child: Center(
+          child: Icon(icon, size: iconSize, color: color),
+        ),
       ),
     );
   }

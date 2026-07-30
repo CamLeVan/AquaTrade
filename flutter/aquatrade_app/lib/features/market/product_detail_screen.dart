@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -7,11 +9,14 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../core/router/app_routes.dart';
+import '../../providers/listing_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../data/models/listing_model.dart';
 import 'widgets/ai_analysis_panel.dart';
 import 'widgets/product_bottom_bar.dart';
 
 /// Màn Chi tiết sản phẩm (Figma node 2012:880 + Stitch "Chi Tiết Sản Phẩm").
-/// [listingId] đã nhận từ router; hydrate API sẽ làm ở bước tiếp theo — UI vẫn mock.
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, this.listingId});
 
@@ -23,9 +28,37 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _tab = 0; // 0 Thông số, 1 Phân tích AI, 2 Mô tả
+  ListingModel? _listing;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.listingId != null && widget.listingId!.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fetchDetail());
+    }
+  }
+
+  Future<void> _fetchDetail() async {
+    setState(() => _loading = true);
+    final detail = await context.read<ListingProvider>().fetchListingDetail(widget.listingId!);
+    if (mounted) {
+      setState(() {
+        _listing = detail;
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppColors.surface,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
@@ -42,8 +75,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
       ),
       bottomNavigationBar: ProductBottomBar(
+        unitPrice: _listing?.pricePerFish ?? 462500,
         onNegotiate: () {},
-        onAddToCart: () => context.push(AppRoutes.cart),
+        onAddToCart: (selectedQuantity) async {
+          final auth = context.read<AuthProvider>();
+          if (!auth.isAuthenticated) {
+            context.push(AppRoutes.login);
+            return;
+          }
+          if (_listing != null) {
+            await context.read<CartProvider>().addToCart(_listing!, selectedQuantity);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Đã thêm $selectedQuantity sản phẩm vào giỏ hàng!')),
+              );
+            }
+          }
+          if (mounted) {
+            context.push(AppRoutes.cart);
+          }
+        },
         onBookmark: () {},
       ),
       body: ListView(
@@ -157,12 +208,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Tôm Sú',
-                  style: AppTypography.heading.copyWith(
-                      fontSize: 24,
-                      height: 30 / 24,
-                      letterSpacing: -0.6,
-                      color: AppColors.textStrong)),
+              Expanded(
+                child: Text(_listing?.title ?? 'Tôm Sú',
+                    style: AppTypography.heading.copyWith(
+                        fontSize: 24,
+                        height: 30 / 24,
+                        letterSpacing: -0.6,
+                        color: AppColors.textStrong)),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
@@ -187,11 +241,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   color: AppColors.surfaceHigh,
                   shape: BoxShape.circle,
                 ),
-                child: Image.asset('assets/images/market/vendor_mekong.jpg',
-                    fit: BoxFit.cover),
+                child: const Icon(Icons.store, size: 16, color: AppColors.primary),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Text('Mekong Aqua Farms',
+              Text(_listing?.sellerName ?? 'Mekong Aqua Farms',
                   style: AppTypography.itemTitle.copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary)),
@@ -209,9 +262,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('462,500',
+              Text(_listing != null ? NumberFormat.currency(locale: 'vi_VN', symbol: '₫').format(_listing!.pricePerFish) : '462,500',
                   style: AppTypography.heading.copyWith(
-                      fontSize: 30,
+                      fontSize: 24,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0,
                       color: AppColors.textStrong)),

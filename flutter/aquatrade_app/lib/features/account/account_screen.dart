@@ -20,7 +20,8 @@ import 'widgets/wallet_summary_card.dart';
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
-  String _roleLabel(RoleProvider role) {
+  String _roleLabel(RoleProvider role, bool isAuthenticated) {
+    if (!isAuthenticated) return 'Chưa đăng nhập';
     if (role.canSell) return 'Người bán';
     if (role.isPending) return 'Chờ duyệt';
     return 'Người mua';
@@ -48,12 +49,13 @@ class AccountScreen extends StatelessWidget {
               children: [
                 _profileHeader(
                   role,
-                  name: user?.fullName.isNotEmpty == true
-                      ? user!.fullName
-                      : 'Minh Nguyễn',
-                  email: user?.email.isNotEmpty == true
-                      ? user!.email
-                      : 'minh.nguyen@aquatrade.ai',
+                  isAuthenticated: auth.isAuthenticated,
+                  name: auth.isAuthenticated
+                      ? (user?.fullName.isNotEmpty == true ? user!.fullName : 'Tài khoản AquaTrade')
+                      : 'Khách vãng lai',
+                  email: auth.isAuthenticated
+                      ? (user?.email.isNotEmpty == true ? user!.email : 'user@aquatrade.ai')
+                      : 'Chưa đăng nhập tài khoản',
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 if (!auth.isAuthenticated) ...[
@@ -82,12 +84,12 @@ class AccountScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                 ],
                 WalletSummaryCard(
-                  balanceLabel: '12.450.000',
+                  balanceLabel: auth.isAuthenticated ? '12.450.000' : '0',
                   // Buyer-only: ẩn Rút tiền (đã chốt).
-                  showWithdraw: role.canSell,
-                  onDeposit: () => context.push(AppRoutes.walletTopup),
-                  onWithdraw: () => context.push(AppRoutes.walletWithdraw),
-                  onTap: () => context.push(AppRoutes.wallet),
+                  showWithdraw: auth.isAuthenticated && role.canSell,
+                  onDeposit: () => context.push(auth.isAuthenticated ? AppRoutes.walletTopup : AppRoutes.login),
+                  onWithdraw: () => context.push(auth.isAuthenticated ? AppRoutes.walletWithdraw : AppRoutes.login),
+                  onTap: () => context.push(auth.isAuthenticated ? AppRoutes.wallet : AppRoutes.login),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 Text(
@@ -163,6 +165,7 @@ class AccountScreen extends StatelessWidget {
 
   Widget _profileHeader(
     RoleProvider role, {
+    required bool isAuthenticated,
     required String name,
     required String email,
   }) {
@@ -191,28 +194,29 @@ class AccountScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              // Badge verified — luôn hiện (đã chốt).
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.surface, width: 2),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x0D000000),
-                          blurRadius: 2,
-                          offset: Offset(0, 1)),
-                    ],
+              // Badge verified — chỉ hiện khi authenticated
+              if (isAuthenticated)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.surface, width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x0D000000),
+                            blurRadius: 2,
+                            offset: Offset(0, 1)),
+                      ],
+                    ),
+                    child: const Icon(Icons.verified,
+                        size: 14, color: AppColors.onPrimary),
                   ),
-                  child: const Icon(Icons.verified,
-                      size: 14, color: AppColors.onPrimary),
                 ),
-              ),
             ],
           ),
         ),
@@ -250,7 +254,7 @@ class AccountScreen extends StatelessWidget {
                     const PulseDot(size: 6, color: AppColors.primary),
                     const SizedBox(width: 6),
                     Text(
-                      _roleLabel(role).toUpperCase(),
+                      _roleLabel(role, isAuthenticated).toUpperCase(),
                       style: AppTypography.chip.copyWith(
                         letterSpacing: 1,
                         color: AppColors.onPrimaryDeep,
@@ -267,6 +271,11 @@ class AccountScreen extends StatelessWidget {
   }
 
   Widget _menuGroup(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final role = context.watch<RoleProvider>();
+    final isAdmin = role.currentRole == UserRole.admin || auth.currentUser?.role.name == 'ADMIN';
+    final isSeller = auth.isAuthenticated && (role.canSell || role.showSellerDashboard || role.currentRole == UserRole.seller);
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.card.withValues(alpha: 0.5),
@@ -275,6 +284,13 @@ class AccountScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
+          if (isAdmin)
+            AccountMenuItem(
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'Bảng quản trị Admin Console',
+              subtitle: 'Duyệt tin đăng chờ & xử lý tranh chấp',
+              onTap: () => context.push(AppRoutes.adminConsole),
+            ),
           const AccountMenuItem(
             icon: Icons.person_outline,
             title: 'Hồ sơ cá nhân',
@@ -285,6 +301,13 @@ class AccountScreen extends StatelessWidget {
             title: 'Cài đặt',
             subtitle: 'Tùy chọn hiển thị và thông báo',
           ),
+          if (isSeller)
+            AccountMenuItem(
+              icon: Icons.add_circle_outline,
+              title: 'Đăng tin bán thủy sản mới',
+              subtitle: 'Đăng cá, tôm giống từ trang trại của bạn',
+              onTap: () => context.push(AppRoutes.createListing),
+            ),
           AccountMenuItem(
             icon: Icons.shopping_bag_outlined,
             title: 'Lịch sử đơn hàng',

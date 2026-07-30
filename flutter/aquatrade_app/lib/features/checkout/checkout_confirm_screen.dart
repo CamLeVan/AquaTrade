@@ -1,19 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
 import 'widgets/checkout_seller_group.dart';
 
 /// Màn Xác nhận thanh toán (Stitch: Xác nhận thanh toán Chuẩn hóa).
-class CheckoutConfirmScreen extends StatelessWidget {
+class CheckoutConfirmScreen extends StatefulWidget {
   const CheckoutConfirmScreen({super.key});
+
+  @override
+  State<CheckoutConfirmScreen> createState() => _CheckoutConfirmScreenState();
+}
+
+class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
+  bool _isSubmitting = false;
 
   static String _money(int v) {
     final s = v.toString();
@@ -28,9 +38,11 @@ class CheckoutConfirmScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const merchandise = 1790000;
-    const shipping = 60000;
-    const total = merchandise + shipping;
+    final cart = context.watch<CartProvider>();
+    final order = context.watch<OrderProvider>();
+    final merchandise = cart.selectTotalPrice;
+    final shipping = cart.totalShipFee;
+    final total = cart.grandTotal > 0 ? cart.grandTotal : merchandise + shipping;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -53,7 +65,7 @@ class CheckoutConfirmScreen extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
-                      'Đơn hàng sẽ được tách thành 2 đơn riêng theo từng người bán',
+                      'Đơn hàng sẽ được tách thành các đơn riêng theo từng người bán',
                       style: AppTypography.caption.copyWith(fontSize: 11),
                     ),
                   ),
@@ -61,9 +73,52 @@ class CheckoutConfirmScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               AppButton(
-                label: 'Đặt hàng (${_money(total)})',
+                label: _isSubmitting || order.isLoading
+                    ? 'Đang xử lý...'
+                    : 'Đặt hàng (${_money(total)})',
                 icon: Icons.chevron_right,
-                onPressed: () => context.push(AppRoutes.checkoutSuccess),
+                onPressed: _isSubmitting || order.isLoading
+                    ? null
+                    : () async {
+                        // Kiểm tra role: Admin không được mua hàng
+                        final role = context.read<RoleProvider>();
+                        if (role.currentRole == UserRole.admin) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('⚠️ Tài khoản Quản trị viên không được phép thực hiện giao dịch mua bán.'),
+                              backgroundColor: Colors.orange,
+                              duration: Duration(seconds: 4),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _isSubmitting = true);
+                        try {
+                          if (cart.selectedItems.isNotEmpty) {
+                            await order.checkoutCart(
+                              selectedItems: cart.selectedItems,
+                              shippingAddress: 'Nông trại sông Mekong, An Giang',
+                            );
+                            await cart.clearSelected();
+                          }
+                          if (mounted) {
+                            context.push(AppRoutes.orders);
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Lỗi đặt hàng: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        } finally {
+                          if (mounted) {
+                            setState(() => _isSubmitting = false);
+                          }
+                        }
+                      },
               ),
             ],
           ),

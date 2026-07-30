@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import '../data/repositories/auth_repository.dart';
 
 enum KycState { unverified, submitting, pending, verified, rejected }
 
 class KycProvider with ChangeNotifier {
+  final AuthRepository _authRepository;
   KycState _state = KycState.unverified;
   String _errorMessage = '';
+
+  KycProvider(this._authRepository);
 
   KycState get state => _state;
   String get errorMessage => _errorMessage;
@@ -17,10 +21,18 @@ class KycProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // TODO: Connect to actual AuthRepository/KycRepository
-      await Future.delayed(const Duration(seconds: 2)); // Mock API call
+      final phone = formData['phoneNumber']?.toString() ?? '';
+      final address = formData['address']?.toString() ?? '';
+      final company = formData['companyName']?.toString();
       
-      // Assume successful submission puts it in pending state
+      await _authRepository.updateProfile(
+        phoneNumber: phone,
+        address: address,
+        companyName: company,
+      );
+
+      await _authRepository.requestVerification();
+      
       _state = KycState.pending;
     } catch (e) {
       _state = KycState.unverified;

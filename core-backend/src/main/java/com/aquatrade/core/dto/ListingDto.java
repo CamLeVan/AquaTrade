@@ -29,6 +29,8 @@ public class ListingDto {
     private Integer aiHealthScore;
     private String qualityLabel;
     private Boolean isFavorite;
+    private String description;
+    private java.util.List<String> imageUrls;
     private LocalDateTime createdAt;
 
     @Data
@@ -44,6 +46,8 @@ public class ListingDto {
         private BigDecimal sizeMax;
         private BigDecimal pricePerFish;
         private Integer estimatedQuantity;
+        private String description;
+        private java.util.List<String> imageUrls;
         private String thumbnailUrl;
     }
 }

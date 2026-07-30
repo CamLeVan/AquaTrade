@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/listing_model.dart';
+import '../../data/models/order_model.dart';
+import '../../providers/listing_provider.dart';
+import '../../providers/order_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/status_chip.dart';
 import 'widgets/managed_product_card.dart';
@@ -22,6 +28,15 @@ class MyShopView extends StatefulWidget {
 
 class _MyShopViewState extends State<MyShopView> {
   int _tab = 0; // 0 Đơn hàng, 1 Sản phẩm
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ListingProvider>().fetchSellerListings();
+      context.read<OrderProvider>().fetchMyOrders(isSeller: true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +58,14 @@ class _MyShopViewState extends State<MyShopView> {
 
   // ---- Inner tab bar ----
   Widget _innerTabs() {
+    final sellerOrders = context.watch<OrderProvider>().orders;
     return Container(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.borderFaint)),
       ),
       child: Row(
         children: [
-          _tabButton('Đơn hàng', 0, badge: '24'),
+          _tabButton('Đơn hàng', 0, badge: sellerOrders.isNotEmpty ? '${sellerOrders.length}' : null),
           const SizedBox(width: AppSpacing.lg),
           _tabButton('Sản phẩm', 1),
         ],
@@ -104,186 +120,150 @@ class _MyShopViewState extends State<MyShopView> {
 
   // ---- Tab Đơn hàng ----
   List<Widget> _ordersTab() {
+    final orderState = context.watch<OrderProvider>();
+    final sellerOrders = orderState.orders;
+    final pendingCount = sellerOrders.where((o) => o.status == OrderStatus.PENDING).length;
+    final totalRevenue = sellerOrders
+        .where((o) => o.status == OrderStatus.COMPLETED)
+        .fold<double>(0, (sum, o) => sum + o.totalPrice);
+
     return [
       ShopStatCard(
         label: 'Tổng đơn hàng',
-        value: '1,284',
-        trailing: _pill('+12%', AppColors.primary10, AppColors.primary),
+        value: '${sellerOrders.length}',
+        trailing: _pill('Cập nhật mới', AppColors.primary10, AppColors.primary),
       ),
       const SizedBox(height: AppSpacing.md),
       ShopStatCard(
         label: 'Chờ xác nhận',
-        value: '24',
-        valueColor: AppColors.error,
-        trailing: _pill('Ưu tiên cao', AppColors.error, AppColors.onDark,
+        value: '$pendingCount',
+        valueColor: pendingCount > 0 ? AppColors.error : AppColors.textPrimary,
+        trailing: _pill(pendingCount > 0 ? 'Ưu tiên' : 'Bình thường',
+            pendingCount > 0 ? AppColors.error : AppColors.infoBg,
+            pendingCount > 0 ? AppColors.onDark : AppColors.textPrimary,
             square: true, upper: true),
       ),
       const SizedBox(height: AppSpacing.md),
-      const ShopStatCard(
-        label: 'Doanh thu tháng',
-        value: '420.5M',
-        unit: 'VND',
-        trailing: Icon(Icons.insights, color: AppColors.primary),
+      ShopStatCard(
+        label: 'Doanh thu',
+        value: AppFormatters.formatCurrency(totalRevenue),
+        unit: '',
+        trailing: const Icon(Icons.insights, color: AppColors.primary),
       ),
       const SizedBox(height: AppSpacing.lg),
       _sectionHeader('Quản lý đơn hàng', actions: true),
       const SizedBox(height: AppSpacing.md),
-      const OrderCard(
-        orderCode: '#AC-99218',
-        customer: 'Lê Văn Hải',
-        status: 'Chờ xác nhận',
-        statusType: StatusChipType.error,
-        statusPulse: true,
-        timeAgo: '10 phút trước',
-        productName: 'Tôm Sú (Size 15-20)',
-        quantity: '5 con',
-        price: '2,450,000 đ',
-        actionLabel: 'Xác nhận đơn',
-        actionPrimary: true,
-        assetPath: 'assets/images/market/tom_su.jpg',
-      ),
-      const SizedBox(height: AppSpacing.md),
-      const OrderCard(
-        orderCode: '#AC-99215',
-        customer: 'Nguyễn Minh Anh',
-        status: 'Đang chuẩn bị',
-        statusType: StatusChipType.tertiary,
-        timeAgo: '45 phút trước',
-        productName: 'Cá Chẽm Tươi',
-        quantity: '2 con',
-        price: '700,000 đ',
-        actionLabel: 'Cập nhật vận chuyển',
-        assetPath: 'assets/images/market/ca_hoi.jpg',
-      ),
-      const SizedBox(height: AppSpacing.md),
-      const OrderCard(
-        orderCode: '#AC-99210',
-        customer: 'Trần Hoàng Nam',
-        status: 'Đang giao',
-        statusType: StatusChipType.success,
-        statusPulse: true,
-        timeAgo: '2 giờ trước',
-        productName: 'Tôm Sú (Size 15-20)',
-        quantity: '10 con',
-        price: '4,900,000 đ',
-        actionLabel: 'Kiểm tra lộ trình',
-        assetPath: 'assets/images/market/tom_su.jpg',
-      ),
+      if (sellerOrders.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+          child: Column(
+            children: [
+              const Icon(Icons.inbox, size: 48, color: AppColors.textSecondary),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Gian hàng của bạn chưa có đơn hàng nào.',
+                style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        )
+      else
+        for (final o in sellerOrders) ...[
+          OrderCard(
+            orderCode: '#${o.id.substring(0, o.id.length > 8 ? 8 : o.id.length)}',
+            customer: 'Người mua sỉ',
+            status: _orderStatusLabel(o.status),
+            statusType: o.status == OrderStatus.COMPLETED
+                ? StatusChipType.success
+                : o.status == OrderStatus.PENDING
+                    ? StatusChipType.error
+                    : StatusChipType.tertiary,
+            statusPulse: o.status == OrderStatus.PENDING,
+            timeAgo: 'Gần đây',
+            productName: o.listingTitle,
+            quantity: '${o.finalQuantity} sản phẩm',
+            price: AppFormatters.formatCurrency(o.totalPrice),
+            actionLabel: 'Chi tiết đơn',
+            actionPrimary: true,
+            assetPath: 'assets/images/market/tom_su.jpg',
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
     ];
+  }
+
+  String _orderStatusLabel(OrderStatus status) {
+    switch (status) {
+      case OrderStatus.PENDING:
+        return 'Chờ xác nhận';
+      case OrderStatus.ESCROW_LOCKED:
+        return 'Đã khóa ký quỹ';
+      case OrderStatus.IN_VIDEO_CALL:
+        return 'Đang gọi video';
+      case OrderStatus.COUNTING_AI:
+        return 'Đang đếm AI';
+      case OrderStatus.COMPLETED:
+        return 'Hoàn thành';
+      case OrderStatus.DISPUTED:
+        return 'Tranh chấp';
+      case OrderStatus.CANCELLED:
+        return 'Đã hủy';
+    }
   }
 
   // ---- Tab Sản phẩm ----
   List<Widget> _productsTab() {
+    final listingState = context.watch<ListingProvider>();
+    final sellerListings = listingState.sellerListings;
+    final pendingListings = sellerListings.where((l) => l.status == ListingStatus.PENDING_REVIEW).length;
+
     return [
       ShopStatCard(
         label: 'Tổng sản phẩm',
-        value: '42',
+        value: '${sellerListings.length}',
         trailing: _pill('Hoạt động', AppColors.primary10, AppColors.primary),
       ),
       const SizedBox(height: AppSpacing.md),
       ShopStatCard(
         label: 'Chờ duyệt',
-        value: '05',
+        value: '$pendingListings',
         trailing: _pill('Đang xử lý', AppColors.infoBg, AppColors.tertiary),
       ),
-      const SizedBox(height: AppSpacing.md),
-      ShopStatCard(
-        label: 'Sắp hết hàng',
-        value: '03',
-        valueColor: AppColors.error,
-        trailing: _pill('Cần nhập', AppColors.errorBg, AppColors.error),
-      ),
-      const SizedBox(height: AppSpacing.lg),
-      _quickPriceCard(),
       const SizedBox(height: AppSpacing.lg),
       _sectionIconHeader(Icons.inventory_2, 'Danh sách sản phẩm đã đăng'),
       const SizedBox(height: AppSpacing.md),
-      const ManagedProductCard(
-        name: 'Tôm Sú Xuất Khẩu (Size 15-20)',
-        stock: '120 con',
-        price: '490,000 đ',
-        statusLabel: 'Đang hiển thị',
-        assetPath: 'assets/images/market/tom_su.jpg',
-      ),
-      const SizedBox(height: AppSpacing.md),
-      const ManagedProductCard(
-        name: 'Cá Chẽm Tươi Sống',
-        stock: '0 con',
-        price: '350,000 đ',
-        statusLabel: 'Hết hàng',
-        outOfStock: true,
-        assetPath: 'assets/images/market/ca_hoi.jpg',
-      ),
-    ];
-  }
-
-  Widget _quickPriceCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.borderFaint),
-        boxShadow: const [
-          BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionIconHeader(Icons.bolt, 'Cập nhật giá nhanh'),
-          const SizedBox(height: AppSpacing.md),
-          _priceRow('Tôm Sú (Size 15-20)', '490,000'),
-          const Divider(height: AppSpacing.lg, color: AppColors.borderFaint),
-          _priceRow('Cá Chẽm Tươi', '350,000'),
-        ],
-      ),
-    );
-  }
-
-  Widget _priceRow(String name, String price) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(name,
-              style: AppTypography.body.copyWith(
-                  color: AppColors.textPrimary, fontWeight: FontWeight.w500)),
-        ),
-        Container(
-          width: 110,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.segmentTrack,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          ),
-          child: Row(
+      if (sellerListings.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+          child: Column(
             children: [
-              Expanded(
-                child: Text(price,
-                    style: AppTypography.itemTitle
-                        .copyWith(fontSize: 12, color: AppColors.primary)),
+              const Icon(Icons.storefront, size: 48, color: AppColors.textSecondary),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Bạn chưa có sản phẩm nào trong gian hàng.\nHãy bấm nút "+" bên dưới để đăng sản phẩm mới!',
+                style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                textAlign: TextAlign.center,
               ),
-              Text('VND', style: AppTypography.caption.copyWith(fontSize: 9)),
             ],
           ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        PressableScale(
-          pressedScale: 0.95,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm + 2),
-            ),
-            child: Text('Lưu',
-                style: AppTypography.chip.copyWith(
-                    fontSize: 10, height: 15 / 10, color: AppColors.onPrimary)),
+        )
+      else
+        for (final l in sellerListings) ...[
+          ManagedProductCard(
+            name: l.title,
+            stock: '${l.estimatedQuantity} ${l.category == ListingCategory.CA ? 'con' : 'kg'}',
+            price: AppFormatters.formatCurrency(l.pricePerFish),
+            statusLabel: l.status == ListingStatus.AVAILABLE
+                ? 'Đang hiển thị'
+                : l.status == ListingStatus.PENDING_REVIEW
+                    ? 'Chờ duyệt'
+                    : 'Đã ẩn',
+            assetPath: l.thumbnailUrl.isNotEmpty ? null : 'assets/images/market/tom_su.jpg',
           ),
-        ),
-      ],
-    );
+          const SizedBox(height: AppSpacing.md),
+        ],
+    ];
   }
 
   // ---- Helpers ----

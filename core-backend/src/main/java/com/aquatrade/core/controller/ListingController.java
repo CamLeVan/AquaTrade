@@ -23,8 +23,9 @@ public class ListingController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<ListingDto>>> getAllListings(
             @RequestParam(required = false) String province,
-            @RequestParam(required = false) String species) {
-        return ResponseEntity.ok(ApiResponse.success(listingService.getAllListings(province, species)));
+            @RequestParam(required = false) String species,
+            @RequestParam(required = false) String sellerId) {
+        return ResponseEntity.ok(ApiResponse.success(listingService.getAllListings(province, species, sellerId)));
     }
 
     @GetMapping("/{id}")
@@ -38,6 +39,15 @@ public class ListingController {
             @Valid @RequestBody ListingDto.CreateListingRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 listingService.createListing(request), "Tạo tin đăng thành công và đang chờ duyệt"));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('SELLER')")
+    public ResponseEntity<ApiResponse<ListingDto>> updateListing(
+            @PathVariable String id,
+            @Valid @RequestBody ListingDto.CreateListingRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                listingService.updateListing(UUID.fromString(id), request), "Cập nhật bài đăng thành công"));
     }
 
     @GetMapping("/my-listings")

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
+import '../../providers/wallet_provider.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -103,10 +105,26 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
               AppButton(
                 label: 'Xác nhận rút tiền',
                 uppercase: true,
-                onPressed: _amount > 0 && _amount <= _available
-                    ? () => context.push(
-                          '${AppRoutes.walletWithdrawSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
-                        )
+                onPressed: _amount > 0
+                    ? () async {
+                        try {
+                          await context.read<WalletProvider>().withdraw(
+                            amount: _amount.toDouble(),
+                            bankAccount: 'Vietcombank **** 8899',
+                          );
+                          if (mounted) {
+                            context.push(
+                              '${AppRoutes.walletWithdrawSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Rút tiền: $e')),
+                            );
+                          }
+                        }
+                      }
                     : null,
               ),
             ],

@@ -12,17 +12,16 @@ class ListingProvider with ChangeNotifier {
   List<ListingModel> _listings = [];
   List<ListingModel> get listings => _listings;
 
+  List<ListingModel> _sellerListings = [];
+  List<ListingModel> get sellerListings => _sellerListings;
+
   ListingState _state = ListingState.initial;
   ListingState get state => _state;
 
   String _errorMessage = '';
   String get errorMessage => _errorMessage;
 
-  Future<void> fetchListings({
-    String? province,
-    String? species,
-    bool forceRefresh = false,
-  }) async {
+  Future<void> fetchListings({String? province, String? species}) async {
     _state = ListingState.loading;
     _errorMessage = '';
     notifyListeners();
@@ -31,7 +30,6 @@ class ListingProvider with ChangeNotifier {
       _listings = await _repository.getListings(
         province: province,
         species: species,
-        forceRefresh: forceRefresh,
       );
       _state = ListingState.success;
     } catch (e) {
@@ -66,6 +64,88 @@ class ListingProvider with ChangeNotifier {
       rethrow;
     } finally {
       notifyListeners();
+    }
+  }
+
+  Future<ListingModel> updatePrice(String id, double price) async {
+    try {
+      final updated = await _repository.updatePrice(id, price);
+      final idx = _listings.indexWhere((element) => element.id == id);
+      if (idx != -1) {
+        _listings[idx] = updated;
+      }
+      notifyListeners();
+      return updated;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    }
+  }
+
+  Future<ListingModel> updateListing(String id, ListingModel listing) async {
+    try {
+      final updated = await _repository.updateListing(id, listing);
+      final idx = _listings.indexWhere((element) => element.id == id);
+      if (idx != -1) {
+        _listings[idx] = updated;
+      }
+      notifyListeners();
+      return updated;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    }
+  }
+
+  Future<void> moderateListing(String id, ListingStatus status, String note) async {
+    try {
+      await _repository.moderateListing(id, status, note);
+      final idx = _listings.indexWhere((element) => element.id == id);
+      if (idx != -1) {
+        _listings.removeAt(idx);
+      }
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    }
+  }
+
+  List<ListingModel> _pendingListings = [];
+  List<ListingModel> get pendingListings => _pendingListings;
+
+  Future<void> fetchSellerListings() async {
+    try {
+      _sellerListings = await _repository.getSellerListings();
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchPendingListings() async {
+    try {
+      _pendingListings = await _repository.getPendingListings();
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> approveOrRejectListing(String id, bool approve, {String note = 'Admin Action'}) async {
+    try {
+      final status = approve ? ListingStatus.AVAILABLE : ListingStatus.REJECTED;
+      await _repository.moderateListing(id, status, note);
+      _pendingListings.removeWhere((l) => l.id == id);
+      await fetchListings();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
     }
   }
 }

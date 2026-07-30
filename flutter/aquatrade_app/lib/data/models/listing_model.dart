@@ -16,10 +16,13 @@ class ListingModel {
   final String thumbnailUrl;
   final ListingStatus status;
   final String sellerName;
+  final String sellerId;
   final bool aiVerified;
   final int aiHealthScore;
   final String qualityLabel;
   final bool isFavorite;
+  final String description;
+  final List<String> imageUrls;
   final DateTime createdAt;
 
   ListingModel({
@@ -36,11 +39,14 @@ class ListingModel {
     required this.thumbnailUrl,
     required this.status,
     required this.sellerName,
+    this.sellerId = '',
     required this.aiVerified,
     required this.aiHealthScore,
     required this.qualityLabel,
     required this.isFavorite,
     required this.createdAt,
+    this.description = '',
+    this.imageUrls = const [],
   });
 
   factory ListingModel.fromJson(Map<String, dynamic> json) {
@@ -64,10 +70,13 @@ class ListingModel {
         orElse: () => ListingStatus.PENDING_REVIEW,
       ),
       sellerName: json['sellerName'] ?? '',
+      sellerId: json['sellerId'] ?? '',
       aiVerified: json['aiVerified'] ?? false,
       aiHealthScore: json['aiHealthScore'] ?? 0,
       qualityLabel: json['qualityLabel'] ?? '',
       isFavorite: json['isFavorite'] ?? false,
+      description: json['description'] ?? '',
+      imageUrls: (json['imageUrls'] as List?)?.map((e) => e.toString()).toList() ?? [],
       createdAt: json['createdAt'] != null 
           ? DateTime.parse(json['createdAt']) 
           : DateTime.now(),
@@ -89,10 +98,13 @@ class ListingModel {
       'thumbnailUrl': thumbnailUrl,
       'status': status.toString().split('.').last,
       'sellerName': sellerName,
+      'sellerId': sellerId,
       'aiVerified': aiVerified,
       'aiHealthScore': aiHealthScore,
       'qualityLabel': qualityLabel,
       'isFavorite': isFavorite,
+      'description': description,
+      'imageUrls': imageUrls,
       'createdAt': createdAt.toIso8601String(),
     };
   }

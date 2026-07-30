@@ -71,4 +71,23 @@ class AuthRepository {
     final data = _api.parseData<Map<String, dynamic>>(response);
     return UserModel.fromJson(data);
   }
+
+  Future<UserModel> updateProfile({
+    required String phoneNumber,
+    required String address,
+    String? companyName,
+  }) async {
+    final response = await _api.put('/users/profile', data: {
+      'phoneNumber': phoneNumber,
+      'address': address,
+      if (companyName != null && companyName.isNotEmpty) 'companyName': companyName,
+    });
+    final data = _api.parseData<Map<String, dynamic>>(response);
+    return UserModel.fromJson(data);
+  }
+
+  Future<void> requestVerification() async {
+    final response = await _api.post('/users/request-verification');
+    _api.parseData<dynamic>(response);
+  }
 }

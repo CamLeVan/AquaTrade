@@ -28,6 +28,15 @@ class OrderRepository {
     return orders;
   }
 
+  Future<List<OrderModel>> getSellerOrders() async {
+    final response = await _api.get('/orders/seller');
+    final data = _api.parseData<List<dynamic>>(response);
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(OrderModel.fromJson)
+        .toList();
+  }
+
   Future<OrderModel> getOrderDetail(String id) async {
     final response = await _api.get('/orders/$id');
     final data = _api.parseData<Map<String, dynamic>>(response);
@@ -70,5 +79,44 @@ class OrderRepository {
     });
     final data = _api.parseData<Map<String, dynamic>>(response);
     return DisputeModel.fromJson(data);
+  }
+
+  Future<void> lockEscrow(String orderId) async {
+    final response = await _api.post('/orders/$orderId/lock-escrow');
+    _api.parseData<dynamic>(response);
+  }
+
+  Future<void> startAi({
+    required String orderId,
+    required String videoUrl,
+    required String videoPublicId,
+    required String batchName,
+    required int batchExpectedQuantity,
+  }) async {
+    final response = await _api.post('/orders/$orderId/start-ai', data: {
+      'videoUrl': videoUrl,
+      'videoPublicId': videoPublicId,
+      'batchName': batchName,
+      'batchExpectedQuantity': batchExpectedQuantity,
+    });
+    _api.parseData<dynamic>(response);
+  }
+
+  Future<void> confirmAi(String orderId) async {
+    final response = await _api.post('/orders/$orderId/confirm');
+    _api.parseData<dynamic>(response);
+  }
+
+  Future<List<OrderModel>> checkoutCart({
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await _api.post('/orders/checkout-cart', data: {
+      'items': items,
+    });
+    final data = _api.parseData<List<dynamic>>(response);
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(OrderModel.fromJson)
+        .toList();
   }
 }

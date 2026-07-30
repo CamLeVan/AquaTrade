@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/router/app_routes.dart';
-import 'package:provider/provider.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/wallet_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import 'widgets/transaction_tile.dart';
 
 /// Màn Ví AquaTrade (Stitch: Ví AquaTrade).
-/// Preview mock — BE: `GET /users/me/wallet`.
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
 
@@ -25,8 +26,19 @@ class _WalletScreenState extends State<WalletScreen> {
   bool _hidden = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<WalletProvider>().fetchWallet();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final canSell = context.watch<RoleProvider>().canSell;
+    final auth = context.watch<AuthProvider>();
+    final canSell = auth.isAuthenticated && context.watch<RoleProvider>().canSell;
+    final walletProvider = context.watch<WalletProvider>();
+    final balance = auth.isAuthenticated ? (walletProvider.wallet?.balance ?? 0) : 0;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -42,11 +54,13 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
-        children: [
-          _balanceCard(canSell),
+      body: RefreshIndicator(
+        onRefresh: () => context.read<WalletProvider>().fetchWallet(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
+          children: [
+            _balanceCard(canSell, balance.toDouble()),
           const SizedBox(height: AppSpacing.lg),
           _statRow(),
           const SizedBox(height: AppSpacing.xl),
@@ -95,10 +109,12 @@ class _WalletScreenState extends State<WalletScreen> {
           _referralBanner(),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
-  Widget _balanceCard(bool canSell) {
+  Widget _balanceCard(bool canSell, double balance) {
+    final balanceStr = NumberFormat("#,###", "vi_VN").format(balance);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -140,9 +156,9 @@ class _WalletScreenState extends State<WalletScreen> {
                 child: Row(
                   children: [
                     Text(
-                      _hidden ? '••••••••' : '12.450.000',
+                      _hidden ? '••••••••' : balanceStr,
                       style: AppTypography.heading.copyWith(
-                        fontSize: 30,
+                        fontSize: 26,
                         color: AppColors.onDark,
                         letterSpacing: -0.5,
                       ),

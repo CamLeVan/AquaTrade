@@ -9,11 +9,14 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/listing_model.dart';
 import '../../providers/listing_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/segmented_control.dart';
 import '../seller_onboarding/seller_intro_view.dart';
 import '../seller_onboarding/seller_pending_view.dart';
+import '../admin/admin_console_screen.dart';
 import 'my_shop_view.dart';
 import 'widgets/ai_forecast_banner.dart';
 import 'widgets/market_product_card.dart';
@@ -75,11 +78,16 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Future<void> _loadListings() async {
-    await context.read<ListingProvider>().fetchListings(forceRefresh: true);
+    await context.read<ListingProvider>().fetchListings();
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final role = context.watch<RoleProvider>();
+    final isAdmin = role.currentRole == UserRole.admin || auth.currentUser?.role.name == 'ADMIN';
+    final isSeller = auth.isAuthenticated && (role.canSell || role.showSellerDashboard || role.currentRole == UserRole.seller);
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
@@ -97,9 +105,20 @@ class _MarketScreenState extends State<MarketScreen> {
         child: Column(
           children: [
             SegmentedControl(
-              labels: const ['Khám phá', 'Gian hàng của tôi'],
+              labels: [
+                'Khám phá',
+                isAdmin ? 'Quản trị hệ thống' : 'Gian hàng của tôi',
+              ],
               selectedIndex: _segment,
-              onChanged: (i) => setState(() => _segment = i),
+              onChanged: (i) {
+                if (i == 1) {
+                  if (!auth.isAuthenticated) {
+                    context.push(AppRoutes.login);
+                    return;
+                  }
+                }
+                setState(() => _segment = i);
+              },
             ),
             const SizedBox(height: AppSpacing.lg),
             Expanded(
@@ -117,6 +136,24 @@ class _MarketScreenState extends State<MarketScreen> {
           ],
         ),
       ),
+      floatingActionButton: isSeller
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                context.push(AppRoutes.createListing);
+              },
+              backgroundColor: AppColors.primary,
+              elevation: 4,
+              icon: const Icon(Icons.add, color: Colors.white, size: 24),
+              label: const Text(
+                'ĐĂNG BÁN THỦY SẢN',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.8,
+                  color: Colors.white,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -217,7 +254,19 @@ class _MarketScreenState extends State<MarketScreen> {
           assetPath:
               l.thumbnailUrl.isEmpty ? 'assets/images/market/tom_su.jpg' : null,
           onTap: () => context.push(AppRoutes.productOf(l.id)),
-          onAdd: () {},
+          onAdd: () async {
+            final auth = context.read<AuthProvider>();
+            if (!auth.isAuthenticated) {
+              context.push(AppRoutes.login);
+              return;
+            }
+            await context.read<CartProvider>().addToCart(l, 1);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Đã thêm "${l.title}" vào giỏ hàng!')),
+              );
+            }
+          },
         ),
         const SizedBox(height: AppSpacing.md),
       ],
@@ -234,7 +283,41 @@ class _MarketScreenState extends State<MarketScreen> {
           isWarning: p.$4,
           assetPath: p.$5,
           onTap: () => context.push(AppRoutes.product),
-          onAdd: () {},
+          onAdd: () async {
+            final auth = context.read<AuthProvider>();
+            if (!auth.isAuthenticated) {
+              context.push(AppRoutes.login);
+              return;
+            }
+            // Mock listing fallback to cart
+            final mockListing = ListingModel(
+              id: 'mock_${p.$1}',
+              sellerId: 'seller_farm_1',
+              sellerName: 'Trang trại Thủy sản Mekong',
+              title: p.$1,
+              species: 'Cá/Tôm',
+              category: ListingCategory.CA,
+              pricePerFish: 462500,
+              thumbnailUrl: p.$5,
+              aiHealthScore: 98,
+              aiVerified: true,
+              availableQuantity: 500,
+              createdAt: DateTime.now(),
+              estimatedQuantity: 500,
+              isFavorite: false,
+              province: 'Cần Thơ',
+              qualityLabel: 'AI 98%',
+              sizeMax: 20,
+              sizeMin: 15,
+              status: ListingStatus.AVAILABLE,
+            );
+            await context.read<CartProvider>().addToCart(mockListing, 1);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Đã thêm "${p.$1}" vào giỏ hàng!')),
+              );
+            }
+          },
         ),
         const SizedBox(height: AppSpacing.md),
       ],
@@ -258,8 +341,13 @@ class _MarketScreenState extends State<MarketScreen> {
 
   Widget _myShopTab() {
     final role = context.watch<RoleProvider>();
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = role.currentRole == UserRole.admin || auth.currentUser?.role.name == 'ADMIN';
+
     final Widget content;
-    if (role.isPending) {
+    if (isAdmin) {
+      content = const AdminConsoleScreen();
+    } else if (role.isPending) {
       content = const SingleChildScrollView(
         padding: EdgeInsets.only(bottom: 40),
         child: SellerPendingView(),

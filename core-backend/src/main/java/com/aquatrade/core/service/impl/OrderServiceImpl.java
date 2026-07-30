@@ -224,7 +224,12 @@ public class OrderServiceImpl implements OrderService {
                                 throw new IllegalArgumentException("Rất tiếc, lô hàng '" + listing.getTitle() + "' đã bán hết!");
                         }
 
-                        if (item.getQuantity() > listing.getAvailableQuantity()) {
+                        // Nếu availableQuantity chưa được set (listing cũ), fallback về estimatedQuantity
+                        int availableQty = listing.getAvailableQuantity() != null
+                                ? listing.getAvailableQuantity()
+                                : listing.getEstimatedQuantity();
+
+                        if (item.getQuantity() > availableQty) {
                                 throw new IllegalArgumentException("Số lượng mua vượt quá số lượng cá còn lại trong kho cho lô '" + listing.getTitle() + "'");
                         }
 
@@ -254,7 +259,10 @@ public class OrderServiceImpl implements OrderService {
                         ordersToSave.add(order);
 
                         if (!Boolean.TRUE.equals(item.getIsPrecheckOnly())) {
-                                listing.setAvailableQuantity(listing.getAvailableQuantity() - item.getQuantity());
+                                int currentAvailable = listing.getAvailableQuantity() != null
+                                        ? listing.getAvailableQuantity()
+                                        : listing.getEstimatedQuantity();
+                                listing.setAvailableQuantity(currentAvailable - item.getQuantity());
                                 if (listing.getAvailableQuantity() <= 0) {
                                         listing.setStatus(com.aquatrade.core.domain.enums.ListingStatus.SOLD);
                                 }

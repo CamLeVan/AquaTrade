@@ -43,7 +43,20 @@ class ListingRepository {
 
   Future<ListingModel> createListing(ListingModel listing) async {
     try {
-      final response = await _apiService.post('/listings', data: listing.toJson());
+      final requestData = {
+        'title': listing.title,
+        'category': listing.category.name,
+        'species': listing.species,
+        'province': listing.province,
+        'sizeMin': listing.sizeMin,
+        'sizeMax': listing.sizeMax,
+        'pricePerFish': listing.pricePerFish,
+        'estimatedQuantity': listing.estimatedQuantity,
+        'description': listing.description,
+        'imageUrls': listing.imageUrls,
+        'thumbnailUrl': listing.thumbnailUrl,
+      };
+      final response = await _apiService.post('/listings', data: requestData);
       if (response.data['status'] == 'success') {
         return ListingModel.fromJson(response.data['data']);
       } else {
@@ -52,5 +65,59 @@ class ListingRepository {
     } catch (e) {
       rethrow;
     }
+  }
+
+  Future<List<ListingModel>> getSellerListings() async {
+    final response = await _apiService.get('/listings/my-listings');
+    final List<dynamic> data = _apiService.parseData<List<dynamic>>(response);
+    return data.map((json) => ListingModel.fromJson(json)).toList();
+  }
+
+  Future<ListingModel> updatePrice(String id, double price) async {
+    final response = await _apiService.patch('/listings/$id/price', data: {'price': price});
+    final data = _apiService.parseData<Map<String, dynamic>>(response);
+    return ListingModel.fromJson(data);
+  }
+
+  Future<ListingModel> updateListing(String id, ListingModel listing) async {
+    final requestData = {
+      'title': listing.title,
+      'category': listing.category.name,
+      'species': listing.species,
+      'province': listing.province,
+      'sizeMin': listing.sizeMin,
+      'sizeMax': listing.sizeMax,
+      'pricePerFish': listing.pricePerFish,
+      'estimatedQuantity': listing.estimatedQuantity,
+      'description': listing.description,
+      'imageUrls': listing.imageUrls,
+      'thumbnailUrl': listing.thumbnailUrl,
+    };
+    final response = await _apiService.put('/listings/$id', data: requestData);
+    final data = _apiService.parseData<Map<String, dynamic>>(response);
+    return ListingModel.fromJson(data);
+  }
+
+  Future<void> deleteListing(String id) async {
+    final response = await _apiService.delete('/listings/$id');
+    _apiService.parseData<dynamic>(response);
+  }
+
+  Future<List<ListingModel>> getPendingListings() async {
+    try {
+      final response = await _apiService.get('/admin/listings/pending');
+      final List<dynamic> data = _apiService.parseData<List<dynamic>>(response);
+      return data.map((json) => ListingModel.fromJson(json)).toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  Future<void> moderateListing(String id, ListingStatus status, String note) async {
+    final response = await _apiService.put('/admin/listings/$id/moderate', data: {
+      'moderationStatus': status.name,
+      'moderationNote': note,
+    });
+    _apiService.parseData<dynamic>(response);
   }
 }

@@ -24,24 +24,36 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // Kiểm tra nếu chưa có Admin thì tạo mặc định
-        if (userRepository.countByRoleAndStatus(Role.ADMIN, UserStatus.ACTIVE) == 0) {
+        // Kiểm tra nếu chưa có Admin thì tạo mặc định, nếu có rồi thì cập nhật mật khẩu, vai trò và ví
+        var adminOpt = userRepository.findByEmail("admin@gmail.com");
+        if (adminOpt.isPresent()) {
+            User admin = adminOpt.get();
+            admin.setPasswordHash(passwordEncoder.encode("admin@123"));
+            admin.setRole(Role.ADMIN);
+            admin.setWalletBalance(BigDecimal.valueOf(100000000));
+            userRepository.save(admin);
+        } else {
             User admin = User.builder()
                     .fullName("System Administrator")
                     .email("admin@gmail.com")
                     .passwordHash(passwordEncoder.encode("admin@123"))
                     .role(Role.ADMIN)
                     .status(UserStatus.ACTIVE)
-                    .walletBalance(BigDecimal.valueOf(1000000))
+                    .walletBalance(BigDecimal.valueOf(100000000))
                     .build();
-
             userRepository.save(admin);
             log.info(">>> Đã tạo tài khoản Admin mặc định: admin@gmail.com / admin@123");
         }
 
-        // Tạo thêm một Seller mẫu nếu cần
+        // Tạo thêm một Seller mẫu nếu cần, nếu có rồi thì cập nhật mật khẩu, vai trò
         User seller;
-        if (userRepository.findByEmail("seller@gmail.com").isEmpty()) {
+        var sellerOpt = userRepository.findByEmail("seller@gmail.com");
+        if (sellerOpt.isPresent()) {
+            seller = sellerOpt.get();
+            seller.setPasswordHash(passwordEncoder.encode("seller@123"));
+            seller.setRole(Role.SELLER);
+            userRepository.save(seller);
+        } else {
             seller = User.builder()
                     .fullName("Aqua Farm Seller")
                     .email("seller@gmail.com")
@@ -53,8 +65,27 @@ public class DataInitializer implements CommandLineRunner {
                     .build();
             userRepository.save(seller);
             log.info(">>> Đã tạo tài khoản Seller mẫu: seller@gmail.com / seller@123");
+        }
+
+        // Tạo thêm một Buyer mẫu nếu cần, nếu có rồi thì cập nhật mật khẩu, vai trò và ví
+        var buyerOpt = userRepository.findByEmail("buyer@gmail.com");
+        if (buyerOpt.isPresent()) {
+            User buyer = buyerOpt.get();
+            buyer.setPasswordHash(passwordEncoder.encode("buyer@123"));
+            buyer.setRole(Role.BUYER);
+            buyer.setWalletBalance(BigDecimal.valueOf(50000000));
+            userRepository.save(buyer);
         } else {
-            seller = userRepository.findByEmail("seller@gmail.com").get();
+            User buyer = User.builder()
+                    .fullName("Aqua Farm Buyer")
+                    .email("buyer@gmail.com")
+                    .passwordHash(passwordEncoder.encode("buyer@123"))
+                    .role(Role.BUYER)
+                    .status(UserStatus.ACTIVE)
+                    .walletBalance(BigDecimal.valueOf(50000000))
+                    .build();
+            userRepository.save(buyer);
+            log.info(">>> Đã tạo tài khoản Buyer mẫu: buyer@gmail.com / buyer@123");
         }
 
         // Tạo Listings mẫu nếu chưa có bài nào

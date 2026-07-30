@@ -20,4 +20,12 @@ class WalletRepository {
     });
     _api.parseData<dynamic>(response);
   }
+
+  Future<void> withdraw(double amount, String bankAccount) async {
+    final response = await _api.post('/users/me/wallet/withdraw', data: {
+      'amount': amount,
+      'bankAccount': bankAccount,
+    });
+    _api.parseData<dynamic>(response);
+  }
 }

@@ -8,8 +8,10 @@ class UserModel {
   final String? phoneNumber;
   final String? avatarUrl;
   final String? companyName;
+  final String? address;
   final Role role;
   final String? status;
+  final String? verificationStatus;
   final DateTime? createdAt;
 
   UserModel({
@@ -20,8 +22,10 @@ class UserModel {
     this.phoneNumber,
     this.avatarUrl,
     this.companyName,
+    this.address,
     required this.role,
     this.status,
+    this.verificationStatus,
     this.createdAt,
   });
 
@@ -34,11 +38,13 @@ class UserModel {
       phoneNumber: json['phoneNumber']?.toString(),
       avatarUrl: json['avatarUrl']?.toString(),
       companyName: json['companyName']?.toString(),
+      address: json['address']?.toString(),
       role: Role.values.firstWhere(
         (role) => role.name == json['role'],
         orElse: () => Role.BUYER,
       ),
       status: json['status']?.toString(),
+      verificationStatus: json['verificationStatus']?.toString(),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,

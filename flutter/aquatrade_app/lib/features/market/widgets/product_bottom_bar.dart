@@ -3,21 +3,24 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../widgets/animations.dart';
 import '../../../widgets/quantity_stepper.dart';
 
 /// Khối hành động ghim đáy màn Chi tiết sản phẩm:
-/// chọn số lượng + [Lưu] [Đàm phán giá] [Thêm vào giỏ].
+/// chọn số lượng + hiển thị tổng tiền + [Lưu] [Đàm phán giá] [Thêm vào giỏ].
 class ProductBottomBar extends StatefulWidget {
   const ProductBottomBar({
     super.key,
+    this.unitPrice = 0,
     this.onNegotiate,
     this.onAddToCart,
     this.onBookmark,
   });
 
+  final double unitPrice;
   final VoidCallback? onNegotiate;
-  final VoidCallback? onAddToCart;
+  final void Function(int quantity)? onAddToCart;
   final VoidCallback? onBookmark;
 
   @override
@@ -29,6 +32,8 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
 
   @override
   Widget build(BuildContext context) {
+    final totalPrice = widget.unitPrice > 0 ? widget.unitPrice * _quantity : 0.0;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
@@ -54,7 +59,7 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'SỐ LƯỢNG (CON)',
+                'SỐ LƯỢNG (CON/KG)',
                 style: AppTypography.overline
                     .copyWith(color: AppColors.textStrong),
               ),
@@ -64,6 +69,29 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
               ),
             ],
           ),
+          if (widget.unitPrice > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'TỔNG TẠM TÍNH:',
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  AppFormatters.formatCurrency(totalPrice),
+                  style: AppTypography.cardValue.copyWith(
+                    fontSize: 18,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
@@ -85,7 +113,7 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _compactButton(
-                  label: 'ĐÀM PHÁN GIÁ',
+                  label: 'ĐÀM PHÁN',
                   bg: AppColors.surfaceHigh,
                   fg: AppColors.textStrong,
                   onTap: widget.onNegotiate,
@@ -99,7 +127,9 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
                   bg: AppColors.primary,
                   fg: AppColors.onPrimary,
                   icon: Icons.shopping_cart,
-                  onTap: widget.onAddToCart,
+                  onTap: widget.onAddToCart != null
+                      ? () => widget.onAddToCart!(_quantity)
+                      : null,
                 ),
               ),
             ],
@@ -135,19 +165,17 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+            ],
             Text(
               label,
               style: AppTypography.chip.copyWith(
-                fontSize: 10,
-                height: 15 / 10,
-                letterSpacing: 1,
                 color: fg,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            if (icon != null) ...[
-              const SizedBox(width: AppSpacing.xs),
-              Icon(icon, size: 14, color: fg),
-            ],
           ],
         ),
       ),

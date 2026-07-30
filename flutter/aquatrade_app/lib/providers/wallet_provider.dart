@@ -46,4 +46,23 @@ class WalletProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> withdraw({
+    required double amount,
+    required String bankAccount,
+  }) async {
+    _isLoading = true;
+    _errorMessage = '';
+    notifyListeners();
+    try {
+      await _repo.withdraw(amount, bankAccount);
+      await fetchWallet();
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 }
