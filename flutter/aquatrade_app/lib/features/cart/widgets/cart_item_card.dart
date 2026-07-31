@@ -15,21 +15,24 @@ const _grayscaleMatrix = <double>[
   0, 0, 0, 1, 0,
 ];
 
-/// Thẻ 1 sản phẩm trong Giỏ hàng.
+/// Thẻ 1 sản phẩm trong Giỏ hàng (Figma 2109:3256).
 /// [priceChanged] = true → thẻ mờ, ảnh xám, hiện giá cũ gạch ngang, khoá chọn.
 class CartItemCard extends StatelessWidget {
   const CartItemCard({
     super.key,
     required this.name,
     required this.price,
-    required this.assetPath,
+    this.assetPath,
+    this.imageUrl,
     this.oldPrice,
     this.quantity = 1,
     this.chipLabel,
     this.checked = true,
     this.priceChanged = false,
+    this.showRemove = false,
     this.onCheckChanged,
     this.onQuantityChanged,
+    this.onRemove,
   });
 
   final String name;
@@ -37,16 +40,24 @@ class CartItemCard extends StatelessWidget {
   final String? oldPrice;
   final int quantity;
   final String? chipLabel;
-  final String assetPath;
+  final String? assetPath;
+  final String? imageUrl;
   final bool checked;
   final bool priceChanged;
+  final bool showRemove;
   final ValueChanged<bool>? onCheckChanged;
   final ValueChanged<int>? onQuantityChanged;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final card = Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md + 1,
+        AppSpacing.md + 1,
+        AppSpacing.md + 1,
+      ),
       decoration: BoxDecoration(
         color: priceChanged
             ? AppColors.segmentTrack.withValues(alpha: 0.5)
@@ -57,9 +68,10 @@ class CartItemCard extends StatelessWidget {
             ? null
             : const [
                 BoxShadow(
-                    color: Color(0x0D000000),
-                    blurRadius: 2,
-                    offset: Offset(0, 1)),
+                  color: Color(0x0D000000),
+                  blurRadius: 2,
+                  offset: Offset(0, 1),
+                ),
               ],
       ),
       child: Row(
@@ -70,26 +82,45 @@ class CartItemCard extends StatelessWidget {
             disabled: priceChanged,
             onChanged: onCheckChanged,
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: AppSpacing.md - 1),
           _thumb(),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: AppSpacing.md - 1),
           Expanded(
             child: SizedBox(
               height: 96,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.itemTitle.copyWith(
-                      fontSize: 14,
-                      height: 17.5 / 14,
-                      color: priceChanged
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.itemTitle.copyWith(
+                            fontSize: 14,
+                            height: 17.5 / 14,
+                            color: priceChanged
+                                ? AppColors.textSecondary
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (showRemove && onRemove != null)
+                        GestureDetector(
+                          onTap: onRemove,
+                          child: const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (chipLabel != null) ...[
                     const SizedBox(height: AppSpacing.xxs),
@@ -114,7 +145,23 @@ class CartItemCard extends StatelessWidget {
   }
 
   Widget _thumb() {
-    Widget image = Image.asset(assetPath, fit: BoxFit.cover);
+    Widget image;
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      image = Image.network(
+        imageUrl!,
+        fit: BoxFit.cover,
+            errorBuilder: (_, error, stackTrace) => const Center(
+          child: Icon(Icons.set_meal, size: 36, color: AppColors.primary30),
+        ),
+      );
+    } else if (assetPath != null && assetPath!.isNotEmpty) {
+      image = Image.asset(assetPath!, fit: BoxFit.cover);
+    } else {
+      image = const Center(
+        child: Icon(Icons.set_meal, size: 36, color: AppColors.primary30),
+      );
+    }
+
     if (priceChanged) {
       image = Stack(
         fit: StackFit.expand,
@@ -141,11 +188,20 @@ class CartItemCard extends StatelessWidget {
 
   Widget _priceRow() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(price,
-            style: AppTypography.itemTitle
-                .copyWith(fontSize: 16, height: 24 / 16, color: AppColors.primary)),
+        Expanded(
+          child: Text(
+            price,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.itemTitle.copyWith(
+              fontSize: 16,
+              height: 24 / 16,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
         QuantityStepper(
           value: quantity,
           dense: true,
@@ -168,11 +224,14 @@ class CartItemCard extends StatelessWidget {
             color: AppColors.textSecondary.withValues(alpha: 0.6),
           ),
         ),
-        Text(price,
-            style: AppTypography.itemTitle.copyWith(
-                fontSize: 16,
-                height: 24 / 16,
-                color: AppColors.textSecondary)),
+        Text(
+          price,
+          style: AppTypography.itemTitle.copyWith(
+            fontSize: 16,
+            height: 24 / 16,
+            color: AppColors.textSecondary,
+          ),
+        ),
       ],
     );
   }

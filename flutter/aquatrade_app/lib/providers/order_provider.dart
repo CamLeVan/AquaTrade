@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../data/models/dispute_model.dart';
 import '../data/models/order_model.dart';
 import '../data/models/cart_item_model.dart';
 import '../data/repositories/order_repository.dart';
+import '../data/services/remote/cloudinary_service.dart';
 
 class OrderProvider with ChangeNotifier {
   final OrderRepository _repo;
@@ -133,8 +137,8 @@ class OrderProvider with ChangeNotifier {
     required String orderId,
     required String videoUrl,
     required String videoPublicId,
-    required String batchName,
-    required int expectedQuantity,
+    String? batchName,
+    int? expectedQuantity,
   }) async {
     _isLoading = true;
     _error = '';
@@ -148,6 +152,43 @@ class OrderProvider with ChangeNotifier {
         batchExpectedQuantity: expectedQuantity,
       );
       await fetchOrderById(orderId);
+    } catch (e) {
+      _error = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<CloudinaryUploadResult> uploadAiVideo(File file) =>
+      _repo.uploadAiVideo(file);
+
+  /// Đơn buyer + seller (nếu có), gộp theo id.
+  Future<List<OrderModel>> fetchOrdersForAiScan({
+    required bool includeSellerOrders,
+  }) async {
+    _isLoading = true;
+    _error = '';
+    notifyListeners();
+    try {
+      final buyerOrders = await _repo.getMyOrders(forceRefresh: true);
+      final byId = <String, OrderModel>{
+        for (final o in buyerOrders) o.id: o,
+      };
+      if (includeSellerOrders) {
+        try {
+          final sellerOrders = await _repo.getSellerOrders();
+          for (final o in sellerOrders) {
+            byId[o.id] = o;
+          }
+        } catch (_) {
+          // Buyer-only account: /orders/seller có thể 403 — bỏ qua.
+        }
+      }
+      _orders = byId.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return _orders;
     } catch (e) {
       _error = e.toString();
       rethrow;
@@ -191,7 +232,11 @@ class OrderProvider with ChangeNotifier {
       }).toList();
 
       final createdOrders = await _repo.checkoutCart(items: itemsJson);
-      _orders.insertAll(0, createdOrders);
+      // Reload từ BE + ghi cache đúng — tránh mất đơn sau hot restart.
+      _orders = await _repo.getMyOrders(forceRefresh: true);
+      if (_orders.isEmpty && createdOrders.isNotEmpty) {
+        _orders = List.of(createdOrders);
+      }
       return createdOrders;
     } catch (e) {
       _error = e.toString();

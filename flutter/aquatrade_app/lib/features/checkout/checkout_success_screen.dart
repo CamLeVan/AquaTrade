@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
-import '../../core/router/app_routes.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -11,14 +10,19 @@ import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
 
-/// Màn Đặt hàng thành công (Stitch: Đặt hàng thành công Hoàn thiện).
+/// Màn sau đặt hàng — đơn đã tạo nhưng thường còn PENDING (chờ khoá escrow).
 class CheckoutSuccessScreen extends StatelessWidget {
-  const CheckoutSuccessScreen({super.key});
+  const CheckoutSuccessScreen({super.key, this.orderIds = const []});
 
-  static const _codes = ['#AQ-8892-004X', '#AQ-8892-005Y'];
+  final List<String> orderIds;
 
   @override
   Widget build(BuildContext context) {
+    final codes = orderIds.isNotEmpty
+        ? orderIds.map((id) => '#${id.length > 8 ? id.substring(0, 8) : id}').toList()
+        : const <String>['—'];
+    final count = orderIds.isNotEmpty ? orderIds.length : codes.length;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
@@ -38,43 +42,28 @@ class CheckoutSuccessScreen extends StatelessWidget {
         children: [
           const SizedBox(height: AppSpacing.lg),
           Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                for (final size in [140.0, 110.0])
-                  Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.primary20,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                Container(
-                  width: 88,
-                  height: 88,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.check,
-                      size: 48, color: AppColors.onPrimary),
-                ),
-              ],
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.hourglass_top,
+                  size: 44, color: AppColors.onPrimary),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Đặt hàng thành công!',
+            'Đơn hàng đã tạo — chờ xử lý',
             textAlign: TextAlign.center,
             style: AppTypography.heading.copyWith(fontSize: 24, height: 32 / 24),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '2 đơn hàng đã được gửi đến người bán và đang chờ xác nhận.',
+            count > 1
+                ? '$count đơn đã được tạo và đang ở trạng thái PENDING (chờ khoá tiền escrow / xác nhận).'
+                : 'Đơn đã được tạo và đang ở trạng thái PENDING (chờ khoá tiền escrow / xác nhận).',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(
               fontWeight: FontWeight.w500,
@@ -100,7 +89,7 @@ class CheckoutSuccessScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                for (final code in _codes) ...[
+                for (final code in codes) ...[
                   _codeRow(context, code),
                   const SizedBox(height: AppSpacing.sm),
                 ],
@@ -115,7 +104,7 @@ class CheckoutSuccessScreen extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Người bán sẽ xác nhận đơn trong thời gian sớm nhất.',
+                        'Đây chưa phải thanh toán hoàn tất — theo dõi trạng thái trong Lịch sử đơn mua.',
                         style: AppTypography.caption.copyWith(
                           fontStyle: FontStyle.italic,
                           color: AppColors.textSecondary,
@@ -131,7 +120,7 @@ class CheckoutSuccessScreen extends StatelessWidget {
           AppButton(
             label: 'Xem đơn hàng',
             icon: Icons.receipt_long,
-            onPressed: () => context.push(AppRoutes.orders),
+            onPressed: () => context.go(AppRoutes.orders),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(

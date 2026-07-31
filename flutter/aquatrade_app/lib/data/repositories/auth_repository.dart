@@ -66,6 +66,10 @@ class AuthRepository {
     }
   }
 
+  Future<bool> hasAccessToken() => _api.hasAccessToken();
+
+  Future<void> clearLocalSession() => _api.clearAuthTokens();
+
   Future<UserModel> getCurrentUser() async {
     final response = await _api.get('/users/me');
     final data = _api.parseData<Map<String, dynamic>>(response);
@@ -73,14 +77,16 @@ class AuthRepository {
   }
 
   Future<UserModel> updateProfile({
+    String? fullName,
     required String phoneNumber,
     required String address,
     String? companyName,
   }) async {
     final response = await _api.put('/users/profile', data: {
+      if (fullName != null && fullName.trim().isNotEmpty) 'fullName': fullName.trim(),
       'phoneNumber': phoneNumber,
       'address': address,
-      if (companyName != null && companyName.isNotEmpty) 'companyName': companyName,
+      if (companyName != null) 'companyName': companyName,
     });
     final data = _api.parseData<Map<String, dynamic>>(response);
     return UserModel.fromJson(data);

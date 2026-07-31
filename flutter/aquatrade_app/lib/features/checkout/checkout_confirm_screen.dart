@@ -6,15 +6,21 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/cart_item_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/wallet_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/checkout_seller_group.dart';
 
-/// Màn Xác nhận thanh toán (Stitch: Xác nhận thanh toán Chuẩn hóa).
+/// Xác nhận thanh toán — data từ giỏ đã chọn + profile/wallet API.
 class CheckoutConfirmScreen extends StatefulWidget {
   const CheckoutConfirmScreen({super.key});
 
@@ -23,26 +29,158 @@ class CheckoutConfirmScreen extends StatefulWidget {
 }
 
 class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
-  bool _isSubmitting = false;
+  static const _shipPerSeller = 25000;
 
-  static String _money(int v) {
-    final s = v.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      final fromEnd = s.length - i;
-      buf.write(s[i]);
-      if (fromEnd > 1 && fromEnd % 3 == 1) buf.write(',');
+  bool _isSubmitting = false;
+  bool _editingAddress = false;
+  bool _savingAddress = false;
+  late final TextEditingController _addressCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = context.read<AuthProvider>();
+    final user = auth.currentUser;
+    _addressCtrl = TextEditingController(
+      text: (user?.address != null && user!.address!.trim().isNotEmpty)
+          ? user.address!.trim()
+          : '',
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (auth.isAuthenticated) {
+        context.read<WalletProvider>().fetchWallet();
+        // Đồng bộ địa chỉ mới nhất từ GET /users/me.
+        final profile = await auth.loadProfile();
+        if (!mounted || profile == null) return;
+        final addr = profile.address?.trim() ?? '';
+        if (addr.isNotEmpty && _addressCtrl.text.trim().isEmpty) {
+          _addressCtrl.text = addr;
+          setState(() {});
+        } else if (addr.isNotEmpty && _addressCtrl.text.trim() != addr) {
+          // Profile có địa chỉ đã lưu — ưu tiên BE nếu user chưa đang sửa.
+          if (!_editingAddress) {
+            _addressCtrl.text = addr;
+            setState(() {});
+          }
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _addressCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshShippingFromProfile() async {
+    final profile = await context.read<AuthProvider>().loadProfile();
+    if (!mounted || profile == null) return;
+    final addr = profile.address?.trim() ?? '';
+    if (!_editingAddress) {
+      _addressCtrl.text = addr;
+      setState(() {});
     }
-    return '$bufđ';
+  }
+
+  Future<void> _openProfileForShipping() async {
+    await context.push(AppRoutes.profile);
+    if (!mounted) return;
+    await _refreshShippingFromProfile();
+  }
+
+  String _money(num v) => '${AppFormatters.formatNumber(v)}đ';
+
+  Map<String, List<CartItemModel>> _selectedBySeller(CartProvider cart) {
+    final map = <String, List<CartItemModel>>{};
+    for (final item in cart.selectedItems) {
+      final seller = item.listing.sellerName.isNotEmpty
+          ? item.listing.sellerName
+          : 'Người bán';
+      map.putIfAbsent(seller, () => []).add(item);
+    }
+    return map;
+  }
+
+  int _shippingTotal(int sellerGroups) =>
+      sellerGroups > 0 ? sellerGroups * _shipPerSeller : 0;
+
+  String? _itemImage(CartItemModel item) {
+    if (item.listing.thumbnailUrl.isNotEmpty) return item.listing.thumbnailUrl;
+    if (item.listing.imageUrls.isNotEmpty) return item.listing.imageUrls.first;
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Xác nhận thanh toán',
+          centerTitle: true,
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.checkout,
+          from: AppRoutes.checkout,
+          title: 'Đăng nhập để thanh toán',
+        ),
+      );
+    }
+
     final cart = context.watch<CartProvider>();
     final order = context.watch<OrderProvider>();
+    final wallet = context.watch<WalletProvider>().wallet;
+    final user = auth.currentUser;
+    final groups = _selectedBySeller(cart);
     final merchandise = cart.selectTotalPrice;
-    final shipping = cart.totalShipFee;
-    final total = cart.grandTotal > 0 ? cart.grandTotal : merchandise + shipping;
+    final shipping = _shippingTotal(groups.length);
+    final total = merchandise + shipping;
+
+    if (cart.selectedItems.isEmpty && !_isSubmitting) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Xác nhận thanh toán',
+          centerTitle: true,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Chưa chọn sản phẩm nào',
+                  style: AppTypography.heading.copyWith(fontSize: 18),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Quay lại giỏ hàng và chọn sản phẩm để thanh toán.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body
+                      .copyWith(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(
+                  label: 'Về giỏ hàng',
+                  onPressed: () => context.go(AppRoutes.cart),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final contactName = (user?.fullName.isNotEmpty == true)
+        ? user!.fullName
+        : (user?.email.isNotEmpty == true ? user!.email : 'Người nhận');
+    final phone = (user?.phoneNumber != null && user!.phoneNumber!.isNotEmpty)
+        ? user.phoneNumber!
+        : 'Chưa có SĐT';
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -65,7 +203,9 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
-                      'Đơn hàng sẽ được tách thành các đơn riêng theo từng người bán',
+                      cart.selectedItems.length <= 1
+                          ? 'Thanh toán sẽ tạo 1 đơn cho sản phẩm này.'
+                          : 'Thanh toán sẽ tạo ${cart.selectedItems.length} đơn riêng (mỗi sản phẩm / listing = 1 đơn).',
                       style: AppTypography.caption.copyWith(fontSize: 11),
                     ),
                   ),
@@ -79,46 +219,7 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
                 icon: Icons.chevron_right,
                 onPressed: _isSubmitting || order.isLoading
                     ? null
-                    : () async {
-                        // Kiểm tra role: Admin không được mua hàng
-                        final role = context.read<RoleProvider>();
-                        if (role.currentRole == UserRole.admin) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('⚠️ Tài khoản Quản trị viên không được phép thực hiện giao dịch mua bán.'),
-                              backgroundColor: Colors.orange,
-                              duration: Duration(seconds: 4),
-                            ),
-                          );
-                          return;
-                        }
-                        setState(() => _isSubmitting = true);
-                        try {
-                          if (cart.selectedItems.isNotEmpty) {
-                            await order.checkoutCart(
-                              selectedItems: cart.selectedItems,
-                              shippingAddress: 'Nông trại sông Mekong, An Giang',
-                            );
-                            await cart.clearSelected();
-                          }
-                          if (mounted) {
-                            context.push(AppRoutes.orders);
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Lỗi đặt hàng: $e'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        } finally {
-                          if (mounted) {
-                            setState(() => _isSubmitting = false);
-                          }
-                        }
-                      },
+                    : () => _submit(cart, order),
               ),
             ],
           ),
@@ -128,33 +229,35 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xl),
         children: [
-          _addressCard(),
+          _addressCard(contactName, phone),
           const SizedBox(height: AppSpacing.md),
-          const CheckoutSellerGroup(
-            sellerName: 'Hải Sản Thanh Long',
-            sellerAvatar: 'assets/images/market/seller_thanh_long.jpg',
-            badge: 'Nhà cung cấp đối tác AI',
-            productName: 'Tôm Sú Xuất Khẩu (Size 15-20)',
-            productImage: 'assets/images/market/tom_su.jpg',
-            quantity: 1,
-            priceLabel: '490,000đ',
-            shippingLabel: '25,000đ',
-            chipLabel: 'Giá đã thỏa thuận',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const CheckoutSellerGroup(
-            sellerName: 'Ngư Trường Cần Giờ',
-            sellerAvatar: 'assets/images/market/seller_can_gio.jpg',
-            badge: 'Verified Source',
-            productName: 'Cua Cà Mau Loại 1',
-            productImage: 'assets/images/market/cua_ca_mau.jpg',
-            quantity: 2,
-            priceLabel: '650,000đ / đơn vị',
-            shippingLabel: '35,000đ',
-            subtitle: 'Nguồn gốc: Cần Giờ - Đánh bắt tự nhiên',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _paymentCard(),
+          for (final entry in groups.entries) ...[
+            CheckoutSellerGroup(
+              sellerName: entry.key,
+              badge: 'Người bán AquaTrade',
+              shippingLabel: _money(_shipPerSeller),
+              items: [
+                for (final item in entry.value)
+                  CheckoutLineItem(
+                    productName: item.listing.title,
+                    quantity: item.quantity,
+                    priceLabel: _money(item.listing.pricePerFish),
+                    imageUrl: _itemImage(item),
+                    subtitle: item.listing.province.isNotEmpty
+                        ? 'Nguồn: ${item.listing.province}'
+                            '${item.listing.species.isNotEmpty ? ' · ${item.listing.species}' : ''}'
+                        : (item.listing.species.isNotEmpty
+                            ? 'Loài: ${item.listing.species}'
+                            : null),
+                    chipLabel: item.listing.qualityLabel.trim().isNotEmpty
+                        ? item.listing.qualityLabel.trim().toUpperCase()
+                        : null,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          _paymentCard(wallet?.balance),
           const SizedBox(height: AppSpacing.md),
           _summaryCard(merchandise, shipping, total),
         ],
@@ -162,7 +265,118 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
     );
   }
 
-  Widget _addressCard() {
+  Future<void> _submit(CartProvider cart, OrderProvider order) async {
+    final role = context.read<RoleProvider>();
+    if (role.currentRole == UserRole.admin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tài khoản Quản trị viên không được phép thực hiện giao dịch mua bán.',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final address = _addressCtrl.text.trim();
+    final phone = context.read<AuthProvider>().currentUser?.phoneNumber?.trim() ?? '';
+    if (phone.isEmpty || address.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            phone.isEmpty && address.isEmpty
+                ? 'Cập nhật SĐT và địa chỉ trong hồ sơ trước khi đặt hàng'
+                : phone.isEmpty
+                    ? 'Cập nhật số điện thoại trong hồ sơ trước khi đặt hàng'
+                    : 'Vui lòng nhập địa chỉ nhận hàng',
+          ),
+          action: SnackBarAction(
+            label: 'Hồ sơ',
+            onPressed: _openProfileForShipping,
+          ),
+        ),
+      );
+      if (address.isEmpty) setState(() => _editingAddress = true);
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final demo = cart.selectedItems
+          .where((e) => e.listing.isDemoListing)
+          .toList();
+      if (demo.isNotEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Giỏ còn ${demo.length} sản phẩm demo (không có UUID thật). '
+              'Hãy xóa chúng và thêm tin đăng từ server trước khi đặt hàng.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      final created = await order.checkoutCart(
+        selectedItems: cart.selectedItems,
+        shippingAddress: address,
+      );
+      await cart.clearSelected();
+      if (!mounted) return;
+      context.push(
+        AppRoutes.checkoutSuccess,
+        extra: created.map((o) => o.id).toList(),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi đặt hàng: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _onAddressAction() async {
+    if (!_editingAddress) {
+      setState(() => _editingAddress = true);
+      return;
+    }
+
+    final address = _addressCtrl.text.trim();
+    if (address.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng nhập địa chỉ nhận hàng')),
+      );
+      return;
+    }
+
+    setState(() => _savingAddress = true);
+    final ok = await context.read<AuthProvider>().updateProfile(address: address);
+    if (!mounted) return;
+    setState(() {
+      _savingAddress = false;
+      if (ok) _editingAddress = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Đã lưu địa chỉ vào hồ sơ'
+              : 'Không lưu được địa chỉ: ${context.read<AuthProvider>().errorMessage}',
+        ),
+        backgroundColor: ok ? null : Colors.red,
+      ),
+    );
+  }
+
+  Widget _addressCard(String name, String phone) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -186,9 +400,11 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
               ),
               const Spacer(),
               PressableScale(
-                onTap: () {},
+                onTap: _savingAddress ? null : () => _onAddressAction(),
                 child: Text(
-                  'Thay đổi',
+                  _savingAddress
+                      ? 'Đang lưu...'
+                      : (_editingAddress ? 'Lưu' : 'Thay đổi'),
                   style: AppTypography.chip.copyWith(
                     color: AppColors.onPrimaryDeep,
                   ),
@@ -198,23 +414,55 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Nguyễn Văn A | 0901234567',
+            '$name | $phone',
             style: AppTypography.itemTitle.copyWith(fontSize: 14),
           ),
           const SizedBox(height: 2),
-          Text(
-            '123 Đường Bến Vân Đồn, Phường 1, Quận 4, TP. Hồ Chí Minh',
-            style: AppTypography.body.copyWith(
-              fontSize: 13,
-              color: AppColors.textSecondary,
+          if (_editingAddress)
+            TextField(
+              controller: _addressCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(
+                hintText: 'Nhập địa chỉ nhận hàng',
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+              ),
+            )
+          else
+            Text(
+              _addressCtrl.text.trim().isNotEmpty
+                  ? _addressCtrl.text.trim()
+                  : 'Chưa có địa chỉ — bấm Thay đổi hoặc cập nhật hồ sơ',
+              style: AppTypography.body.copyWith(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                fontStyle: _addressCtrl.text.trim().isEmpty
+                    ? FontStyle.italic
+                    : FontStyle.normal,
+              ),
             ),
-          ),
+          if (phone == 'Chưa có SĐT' || _addressCtrl.text.trim().isEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            PressableScale(
+              onTap: _openProfileForShipping,
+              child: Text(
+                'Cập nhật hồ sơ (SĐT & địa chỉ)',
+                style: AppTypography.chip.copyWith(
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _paymentCard() {
+  Widget _paymentCard(double? balance) {
+    final balanceLabel =
+        balance != null ? _money(balance) : 'Đang tải...';
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -261,25 +509,17 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Ví AquaTrade',
-                          style: AppTypography.itemTitle.copyWith(fontSize: 14)),
-                      Text('Số dư: 5,420,000đ',
-                          style: AppTypography.caption.copyWith(fontSize: 12)),
+                          style:
+                              AppTypography.itemTitle.copyWith(fontSize: 14)),
+                      Text('Số dư: $balanceLabel',
+                          style:
+                              AppTypography.caption.copyWith(fontSize: 12)),
                     ],
                   ),
                 ),
                 const Icon(Icons.check_circle,
                     color: AppColors.primary, size: 22),
               ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          PressableScale(
-            onTap: () {},
-            child: Text(
-              'Đổi phương thức khác',
-              style: AppTypography.chip.copyWith(
-                color: AppColors.onPrimaryDeep,
-              ),
             ),
           ),
         ],
@@ -299,7 +539,7 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
         children: [
           _row('Tổng tiền hàng', _money(merchandise)),
           const SizedBox(height: AppSpacing.sm),
-          _row('Phí vận chuyển', _money(shipping)),
+          _row('Phí vận chuyển (ước tính)', _money(shipping)),
           const SizedBox(height: AppSpacing.md),
           const Divider(height: 1, color: AppColors.borderFaint),
           const SizedBox(height: AppSpacing.md),

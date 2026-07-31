@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -41,6 +47,22 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Tin nhắn',
+          centerTitle: true,
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.chat,
+          from: AppRoutes.chat,
+          title: 'Đăng nhập để xem tin nhắn',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: const AppTopBar.subPage(

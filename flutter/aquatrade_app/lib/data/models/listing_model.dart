@@ -49,6 +49,17 @@ class ListingModel {
     this.imageUrls = const [],
   });
 
+  static final _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// Tin demo UI (`mock_…`) hoặc id không phải UUID — không gửi được checkout BE.
+  bool get isDemoListing =>
+      id.startsWith('mock_') || id.isEmpty || !_uuidPattern.hasMatch(id);
+
+  /// Có thể gọi `POST /orders/checkout-cart`.
+  bool get isCheckoutable => !isDemoListing;
+
   factory ListingModel.fromJson(Map<String, dynamic> json) {
     return ListingModel(
       id: json['id'] ?? '',

@@ -45,11 +45,11 @@ class _LoginScreenState extends State<LoginScreen>
   late final AnimationController _enter;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
+  bool _noticeShown = false;
 
   @override
   void initState() {
     super.initState();
-    // Entrance: card trượt nhẹ từ dưới + fade (khớp cảm giác Figma/motion nhẹ).
     _enter = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -60,6 +60,22 @@ class _LoginScreenState extends State<LoginScreen>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic));
     _enter.forward();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _noticeShown) return;
+      final reason =
+          GoRouterState.of(context).uri.queryParameters['reason'];
+      if (reason == null || reason.isEmpty) return;
+      _noticeShown = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(LoginReasons.messageFor(reason)),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.onPrimaryDeep,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    });
   }
 
   @override
@@ -163,7 +179,42 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
+  Widget _loginNotice(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.primary10,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: AppColors.primary20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.primary),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTypography.body.copyWith(
+                fontSize: 13,
+                height: 1.35,
+                color: AppColors.onPrimaryDeep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _loginCard(bool loading) {
+    final reason =
+        GoRouterState.of(context).uri.queryParameters['reason'];
+    final notice = reason != null && reason.isNotEmpty
+        ? LoginReasons.messageFor(reason)
+        : null;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(33),
@@ -184,6 +235,10 @@ class _LoginScreenState extends State<LoginScreen>
         child: Column(
           children: [
             const AuthBrandHeader(),
+            if (notice != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _loginNotice(notice),
+            ],
             const SizedBox(height: AppSpacing.xl),
             AuthTextField(
               label: 'Email',

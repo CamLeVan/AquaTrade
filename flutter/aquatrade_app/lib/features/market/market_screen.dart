@@ -13,10 +13,12 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
 import '../../widgets/segmented_control.dart';
 import '../seller_onboarding/seller_intro_view.dart';
 import '../seller_onboarding/seller_pending_view.dart';
 import '../admin/admin_console_screen.dart';
+import '../auth/auth_navigation.dart';
 import 'my_shop_view.dart';
 import 'widgets/ai_forecast_banner.dart';
 import 'widgets/market_product_card.dart';
@@ -86,13 +88,17 @@ class _MarketScreenState extends State<MarketScreen> {
     final auth = context.watch<AuthProvider>();
     final role = context.watch<RoleProvider>();
     final isAdmin = role.currentRole == UserRole.admin || auth.currentUser?.role.name == 'ADMIN';
-    final isSeller = auth.isAuthenticated && (role.canSell || role.showSellerDashboard || role.currentRole == UserRole.seller);
+    // FAB đăng SP: chỉ SellerStatus.active + tab Gian hàng.
+    // Ẩn Khám phá; ẩn khi chờ duyệt / chưa đăng ký bán.
+    final showCreateListingFab =
+        auth.isAuthenticated && role.canSell && _segment == 1;
+    final cartCount = context.watch<CartProvider>().totalItemCount;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
-        cartBadgeCount: 3,
+        cartBadgeCount: cartCount,
         hasNotification: true,
         onCart: () => context.push(AppRoutes.cart),
       ),
@@ -111,12 +117,6 @@ class _MarketScreenState extends State<MarketScreen> {
               ],
               selectedIndex: _segment,
               onChanged: (i) {
-                if (i == 1) {
-                  if (!auth.isAuthenticated) {
-                    context.push(AppRoutes.login);
-                    return;
-                  }
-                }
                 setState(() => _segment = i);
               },
             ),
@@ -136,7 +136,7 @@ class _MarketScreenState extends State<MarketScreen> {
           ],
         ),
       ),
-      floatingActionButton: isSeller
+      floatingActionButton: showCreateListingFab
           ? FloatingActionButton.extended(
               onPressed: () {
                 context.push(AppRoutes.createListing);
@@ -160,6 +160,7 @@ class _MarketScreenState extends State<MarketScreen> {
   List<Widget> _discoverTab() {
     final listingState = context.watch<ListingProvider>();
     final filtered = _visibleListings(listingState.listings);
+    // Chỉ coi là "có API data" khi còn ít nhất 1 tin AVAILABLE sau filter.
     final usingApi = listingState.listings.isNotEmpty;
     final resultCount = usingApi ? filtered.length : _mockProducts.length;
     final loading = listingState.state == ListingState.loading &&
@@ -216,9 +217,11 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   List<ListingModel> _visibleListings(List<ListingModel> source) {
-    if (_query.isEmpty) return source;
+    // Chợ công khai: chỉ AVAILABLE (client guard — BE cũng filter, tránh leak sau create).
+    var list = source.where((l) => l.status == ListingStatus.AVAILABLE).toList();
+    if (_query.isEmpty) return list;
     final q = _query.toLowerCase();
-    return source
+    return list
         .where(
           (l) =>
               l.title.toLowerCase().contains(q) ||
@@ -226,6 +229,12 @@ class _MarketScreenState extends State<MarketScreen> {
               l.province.toLowerCase().contains(q),
         )
         .toList();
+  }
+
+  String? _listingImageUrl(ListingModel l) {
+    if (l.thumbnailUrl.isNotEmpty) return l.thumbnailUrl;
+    if (l.imageUrls.isNotEmpty) return l.imageUrls.first;
+    return null;
   }
 
   List<Widget> _apiProductCards(List<ListingModel> listings) {
@@ -250,22 +259,31 @@ class _MarketScreenState extends State<MarketScreen> {
           unit: '/con',
           aiBadge: _aiBadgeLabel(l),
           isWarning: _aiBadgeWarning(l),
-          imageUrl: l.thumbnailUrl.isNotEmpty ? l.thumbnailUrl : null,
-          assetPath:
-              l.thumbnailUrl.isEmpty ? 'assets/images/market/tom_su.jpg' : null,
+          imageUrl: _listingImageUrl(l),
+          // Không gắn ảnh tôm Figma khi listing chưa có ảnh.
+          assetPath: null,
           onTap: () => context.push(AppRoutes.productOf(l.id)),
           onAdd: () async {
             final auth = context.read<AuthProvider>();
             if (!auth.isAuthenticated) {
-              context.push(AppRoutes.login);
+              goLoginRequired(
+                context,
+                from: AppRoutes.productOf(l.id),
+                reason: LoginReasons.cart,
+              );
               return;
             }
-            await context.read<CartProvider>().addToCart(l, 1);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Đã thêm "${l.title}" vào giỏ hàng!')),
-              );
-            }
+            final ok = await context.read<CartProvider>().addToCart(l, 1);
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  ok
+                      ? 'Đã thêm "${l.title}" vào giỏ hàng!'
+                      : 'Không thêm được — tin đăng không hợp lệ để thanh toán.',
+                ),
+              ),
+            );
           },
         ),
         const SizedBox(height: AppSpacing.md),
@@ -286,37 +304,22 @@ class _MarketScreenState extends State<MarketScreen> {
           onAdd: () async {
             final auth = context.read<AuthProvider>();
             if (!auth.isAuthenticated) {
-              context.push(AppRoutes.login);
+              goLoginRequired(
+                context,
+                from: AppRoutes.product,
+                reason: LoginReasons.cart,
+              );
               return;
             }
-            // Mock listing fallback to cart
-            final mockListing = ListingModel(
-              id: 'mock_${p.$1}',
-              sellerId: 'seller_farm_1',
-              sellerName: 'Trang trại Thủy sản Mekong',
-              title: p.$1,
-              species: 'Cá/Tôm',
-              category: ListingCategory.CA,
-              pricePerFish: 462500,
-              thumbnailUrl: p.$5,
-              aiHealthScore: 98,
-              aiVerified: true,
-              availableQuantity: 500,
-              createdAt: DateTime.now(),
-              estimatedQuantity: 500,
-              isFavorite: false,
-              province: 'Cần Thơ',
-              qualityLabel: 'AI 98%',
-              sizeMax: 20,
-              sizeMin: 15,
-              status: ListingStatus.AVAILABLE,
+            // Preview UI khi BE trống — không cho vào giỏ (id mock_* → BE Invalid UUID).
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Đây là sản phẩm demo để xem giao diện. '
+                  'Hãy thêm tin đăng thật từ Chợ (khi server có dữ liệu) để thanh toán.',
+                ),
+              ),
             );
-            await context.read<CartProvider>().addToCart(mockListing, 1);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Đã thêm "${p.$1}" vào giỏ hàng!')),
-              );
-            }
           },
         ),
         const SizedBox(height: AppSpacing.md),
@@ -342,18 +345,28 @@ class _MarketScreenState extends State<MarketScreen> {
   Widget _myShopTab() {
     final role = context.watch<RoleProvider>();
     final auth = context.watch<AuthProvider>();
-    final isAdmin = role.currentRole == UserRole.admin || auth.currentUser?.role.name == 'ADMIN';
+    if (!auth.isAuthenticated) {
+      return const AuthGateView(
+        reason: LoginReasons.shop,
+        from: '/market?tab=shop',
+        title: 'Đăng nhập để vào gian hàng',
+      );
+    }
+
+    final isAdmin = role.currentRole == UserRole.admin ||
+        auth.currentUser?.role.name == 'ADMIN';
 
     final Widget content;
     if (isAdmin) {
       content = const AdminConsoleScreen();
+    } else if (role.canSell) {
+      // Ưu tiên canSell (role == SELLER) — không để isPending chặn MyShop.
+      content = const MyShopView();
     } else if (role.isPending) {
       content = const SingleChildScrollView(
         padding: EdgeInsets.only(bottom: 40),
         child: SellerPendingView(),
       );
-    } else if (role.canSell) {
-      content = const MyShopView();
     } else {
       content = const SellerIntroView();
     }

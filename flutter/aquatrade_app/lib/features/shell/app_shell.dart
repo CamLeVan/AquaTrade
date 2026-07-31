@@ -9,6 +9,7 @@ import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/app_top_bar.dart';
 
 /// Khung bottom nav + vùng tab (StatefulNavigationShell).
+/// Guest được vào mọi tab; Chat / Account / AI tự render AuthGate trên màn đích.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -33,7 +34,7 @@ class AppShell extends StatelessWidget {
   }
 }
 
-/// Placeholder tab Tin nhắn — UI chat triển khai sau.
+/// Giữ tên cũ nếu còn tham chiếu preview.
 class ChatPlaceholderScreen extends StatelessWidget {
   const ChatPlaceholderScreen({super.key});
 
@@ -47,29 +48,6 @@ class ChatPlaceholderScreen extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: Text(
             'Hộp thoại đàm phán giá sẽ có ở bước sau.',
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Placeholder Quét AI — full-screen ngoài shell.
-class AiScanPlaceholderScreen extends StatelessWidget {
-  const AiScanPlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: const AppTopBar.subPage(title: 'Quét AI', centerTitle: true),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Text(
-            'Nhận diện chất lượng sản phẩm bằng AI — triển khai sau.',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(color: AppColors.textSecondary),
           ),

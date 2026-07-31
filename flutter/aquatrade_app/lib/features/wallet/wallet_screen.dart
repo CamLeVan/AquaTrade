@@ -7,11 +7,15 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/wallet_model.dart';
 import '../../providers/wallet_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/transaction_tile.dart';
 
 /// Màn Ví AquaTrade (Stitch: Ví AquaTrade).
@@ -29,16 +33,34 @@ class _WalletScreenState extends State<WalletScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<WalletProvider>().fetchWallet();
+      if (!mounted) return;
+      if (context.read<AuthProvider>().isAuthenticated) {
+        context.read<WalletProvider>().fetchWallet();
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final canSell = auth.isAuthenticated && context.watch<RoleProvider>().canSell;
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Ví AquaTrade',
+          centerTitle: true,
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.wallet,
+          from: AppRoutes.wallet,
+          title: 'Đăng nhập để dùng ví',
+        ),
+      );
+    }
+
+    final canSell = context.watch<RoleProvider>().canSell;
     final walletProvider = context.watch<WalletProvider>();
-    final balance = auth.isAuthenticated ? (walletProvider.wallet?.balance ?? 0) : 0;
+    final balance = walletProvider.wallet?.balance ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -80,31 +102,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          const TransactionTile(
-            title: 'Nạp tiền từ ngân hàng',
-            timeLabel: '14:20 • 24 Th05, 2024',
-            amountLabel: '+2.000.000đ',
-            isCredit: true,
-            statusLabel: 'Hoàn thành',
-            icon: Icons.south_west,
-          ),
-          const TransactionTile(
-            title: 'Thanh toán đơn hàng #AQ123',
-            timeLabel: '09:15 • 24 Th05, 2024',
-            amountLabel: '-1.250.000đ',
-            isCredit: false,
-            statusLabel: 'Đang xử lý',
-            statusProcessing: true,
-            icon: Icons.north_east,
-          ),
-          const TransactionTile(
-            title: 'Mua nguyên liệu AquaCore',
-            timeLabel: '18:45 • 23 Th05, 2024',
-            amountLabel: '-890.000đ',
-            isCredit: false,
-            statusLabel: 'Hoàn thành',
-            icon: Icons.shopping_bag_outlined,
-          ),
+          ..._transactionTiles(walletProvider),
           const SizedBox(height: AppSpacing.lg),
           _referralBanner(),
         ],
@@ -112,6 +110,100 @@ class _WalletScreenState extends State<WalletScreen> {
     ),
   );
 }
+
+  List<Widget> _transactionTiles(WalletProvider walletProvider) {
+    final txs = walletProvider.wallet?.recentTransactions ?? const <TransactionModel>[];
+    if (walletProvider.isLoading && txs.isEmpty) {
+      return [
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      ];
+    }
+    if (txs.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+          child: Text(
+            'Chưa có giao dịch nào',
+            style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+      ];
+    }
+    return [
+      for (final tx in txs) _tileFromTx(tx),
+    ];
+  }
+
+  Widget _tileFromTx(TransactionModel tx) {
+    final credit = _isCredit(tx.type);
+    final amountAbs = AppFormatters.formatNumber(tx.amount.abs());
+    final amountLabel = '${credit ? '+' : '-'}$amountAbsđ';
+    return TransactionTile(
+      title: _txTitle(tx),
+      timeLabel: AppFormatters.formatDate(tx.createdAt),
+      amountLabel: amountLabel,
+      isCredit: credit,
+      statusLabel: _txStatusLabel(tx.status),
+      statusProcessing: tx.status == TransactionStatus.PENDING,
+      icon: credit ? Icons.south_west : Icons.north_east,
+    );
+  }
+
+  bool _isCredit(TransactionType type) {
+    switch (type) {
+      case TransactionType.TOP_UP:
+      case TransactionType.REFUND:
+      case TransactionType.ESCROW_RELEASE:
+      case TransactionType.ORDER_PAYOUT:
+      case TransactionType.SELL_PAYOUT:
+      case TransactionType.DISPUTE_REFUND:
+        return true;
+      case TransactionType.ESCROW_LOCK:
+      case TransactionType.WITHDRAW:
+      case TransactionType.PLATFORM_COMMISSION:
+      case TransactionType.CANCELLED:
+        return false;
+    }
+  }
+
+  String _txTitle(TransactionModel tx) {
+    switch (tx.type) {
+      case TransactionType.TOP_UP:
+        return 'Nạp tiền';
+      case TransactionType.WITHDRAW:
+        return 'Rút tiền';
+      case TransactionType.ESCROW_LOCK:
+        return tx.orderId != null && tx.orderId!.isNotEmpty
+            ? 'Khoá escrow đơn #${tx.orderId!.substring(0, tx.orderId!.length.clamp(0, 8))}'
+            : 'Khoá escrow';
+      case TransactionType.ESCROW_RELEASE:
+        return 'Giải phóng escrow';
+      case TransactionType.REFUND:
+      case TransactionType.DISPUTE_REFUND:
+        return 'Hoàn tiền';
+      case TransactionType.ORDER_PAYOUT:
+      case TransactionType.SELL_PAYOUT:
+        return 'Thanh toán đơn bán';
+      case TransactionType.PLATFORM_COMMISSION:
+        return 'Phí nền tảng';
+      case TransactionType.CANCELLED:
+        return 'Giao dịch đã huỷ';
+    }
+  }
+
+  String _txStatusLabel(TransactionStatus status) {
+    switch (status) {
+      case TransactionStatus.SUCCESS:
+        return 'Hoàn thành';
+      case TransactionStatus.PENDING:
+        return 'Đang xử lý';
+      case TransactionStatus.FAILED:
+        return 'Thất bại';
+    }
+  }
 
   Widget _balanceCard(bool canSell, double balance) {
     final balanceStr = NumberFormat("#,###", "vi_VN").format(balance);
@@ -200,7 +292,15 @@ class _WalletScreenState extends State<WalletScreen> {
                         label: 'Rút tiền',
                         icon: Icons.account_balance_wallet_outlined,
                         primary: false,
-                        onTap: () => context.push(AppRoutes.walletWithdraw),
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Rút tiền chưa được hỗ trợ. Vui lòng thử lại sau.',
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],

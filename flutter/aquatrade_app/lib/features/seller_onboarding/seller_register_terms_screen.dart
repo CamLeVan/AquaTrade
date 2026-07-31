@@ -8,9 +8,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../shared_providers/role_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/onboarding_stepper.dart';
 
 /// Bước 3 luồng đăng ký người bán: xác nhận điều khoản & gửi hồ sơ.
@@ -38,6 +41,19 @@ class _SellerRegisterTermsScreenState extends State<SellerRegisterTermsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(title: 'Cam kết & Hoàn tất'),
+        body: const AuthGateView(
+          reason: LoginReasons.seller,
+          from: AppRoutes.sellerRegisterTerms,
+          title: 'Đăng nhập để đăng ký bán',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,

@@ -34,6 +34,9 @@ class ApiService {
   bool _isRefreshing = false;
   List<void Function(String?)> _refreshQueue = [];
 
+  /// AuthProvider gắn callback — refresh fail / session chết → đá login.
+  VoidCallback? onSessionExpired;
+
   ApiService() {
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
@@ -82,8 +85,17 @@ class ApiService {
 
   bool _shouldRefresh(DioException e) {
     final path = e.requestOptions.path;
-    final isAuthPath = path.contains('/auth/login') || path.contains('/auth/refresh');
-    return e.response?.statusCode == 401 && !isAuthPath;
+    final isAuthPath =
+        path.contains('/auth/login') || path.contains('/auth/refresh');
+    if (isAuthPath) return false;
+
+    final code = e.response?.statusCode;
+    // BE (Spring) thường trả 403 khi JWT hết hạn / không parse được
+    // (anonymous bị chặn .authenticated()) — không chỉ 401.
+    // Chỉ thử refresh nếu request đã gửi Bearer (tránh loop endpoint thật sự cấm role).
+    final auth = e.requestOptions.headers['Authorization']?.toString() ?? '';
+    final hadBearer = auth.startsWith('Bearer ');
+    return (code == 401 || (code == 403 && hadBearer));
   }
 
   Future<bool> _tryRefreshToken() async {
@@ -143,6 +155,15 @@ class ApiService {
       callback(null);
     }
     _refreshQueue.clear();
+    // Token không cứu được → xoá local + báo AuthProvider.
+    clearAuthTokens().then((_) {
+      onSessionExpired?.call();
+    });
+  }
+
+  Future<bool> hasAccessToken() async {
+    final token = await _storage.read(key: 'jwt_token');
+    return token != null && token.isNotEmpty;
   }
 
   Future<void> saveAuthTokens({
@@ -189,7 +210,8 @@ class ApiService {
       case 401:
         return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       case 403:
-        return 'Bạn không có quyền thực hiện thao tác này.';
+        // Thường gặp khi JWT hết hạn (BE trả 403) hoặc sai role.
+        return 'Phiên đăng nhập hết hạn hoặc không đủ quyền. Hãy đăng nhập lại rồi thử.';
       case 404:
         return 'Không tìm thấy dữ liệu yêu cầu.';
       case 409:

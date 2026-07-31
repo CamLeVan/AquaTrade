@@ -45,5 +45,13 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>AquaTrade cần truy cập thư viện để chọn video đếm cá AI xác nhận đơn hàng.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>AquaTrade có thể lưu ảnh kết quả AI vào thư viện khi cần.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>AquaTrade cần camera để quay video đếm cá AI (sắp ra mắt).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>AquaTrade cần micro khi quay video xác nhận đơn hàng.</string>
 </dict>
 </plist>

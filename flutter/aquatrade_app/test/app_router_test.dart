@@ -116,10 +116,11 @@ void main() {
     cartRepo = CartRepository();
   });
 
-  Widget buildTestableWidget(GoRouter router) {
+  Widget buildTestableWidget(GoRouter router, {AuthProvider? auth}) {
+    final authProvider = auth ?? AuthProvider(authRepo)..debugMarkAuthenticated();
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+        ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider(create: (_) => ListingProvider(listingRepo)),
         ChangeNotifierProvider(create: (_) => OrderProvider(orderRepo)),
         ChangeNotifierProvider(create: (_) => CartProvider(cartRepo)),
@@ -150,8 +151,9 @@ void main() {
       FlutterError.onError = originalOnError;
     });
 
-    final router = createAppRouter(initialLocation: AppRoutes.cart);
-    await tester.pumpWidget(buildTestableWidget(router));
+    final auth = AuthProvider(authRepo)..debugMarkAuthenticated();
+    final router = createAppRouter(auth: auth, initialLocation: AppRoutes.cart);
+    await tester.pumpWidget(buildTestableWidget(router, auth: auth));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(functional.CartScreen), findsOneWidget);
@@ -171,8 +173,9 @@ void main() {
       FlutterError.onError = originalOnError;
     });
 
-    final router = createAppRouter(initialLocation: AppRoutes.chat);
-    await tester.pumpWidget(buildTestableWidget(router));
+    final auth = AuthProvider(authRepo)..debugMarkAuthenticated();
+    final router = createAppRouter(auth: auth, initialLocation: AppRoutes.chat);
+    await tester.pumpWidget(buildTestableWidget(router, auth: auth));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(functional.ChatScreen), findsOneWidget);
@@ -192,8 +195,9 @@ void main() {
       FlutterError.onError = originalOnError;
     });
 
-    final router = createAppRouter(initialLocation: AppRoutes.wallet);
-    await tester.pumpWidget(buildTestableWidget(router));
+    final auth = AuthProvider(authRepo)..debugMarkAuthenticated();
+    final router = createAppRouter(auth: auth, initialLocation: AppRoutes.wallet);
+    await tester.pumpWidget(buildTestableWidget(router, auth: auth));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(functional.WalletScreen), findsOneWidget);
@@ -213,8 +217,9 @@ void main() {
       FlutterError.onError = originalOnError;
     });
 
-    final router = createAppRouter(initialLocation: AppRoutes.orders);
-    await tester.pumpWidget(buildTestableWidget(router));
+    final auth = AuthProvider(authRepo)..debugMarkAuthenticated();
+    final router = createAppRouter(auth: auth, initialLocation: AppRoutes.orders);
+    await tester.pumpWidget(buildTestableWidget(router, auth: auth));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(functional.OrderHistoryScreen), findsOneWidget);

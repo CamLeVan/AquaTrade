@@ -73,19 +73,38 @@ class LocalService {
   }
 
   Future<void> saveListings(List<Map<String, dynamic>> maps) async {
+    await replaceListings(maps);
+  }
+
+  /// Xóa cache cũ rồi ghi lại — chỉ cột có trong schema SQLite.
+  Future<void> replaceListings(List<Map<String, dynamic>> maps) async {
     final db = await database;
     if (db == null) return;
-    
+
+    await db.delete('listings');
+    if (maps.isEmpty) return;
+
     final batch = db.batch();
     for (var map in maps) {
       batch.insert(
-        'listings', 
+        'listings',
         {
-          ...map,
-          'aiVerified': map['aiVerified'] == true ? 1 : 0,
-          'isFavorite': map['isFavorite'] == true ? 1 : 0,
-        }, 
-        conflictAlgorithm: ConflictAlgorithm.replace
+          'id': map['id'],
+          'title': map['title'],
+          'category': map['category'],
+          'species': map['species'],
+          'province': map['province'],
+          'pricePerFish': map['pricePerFish'],
+          'availableQuantity': map['availableQuantity'],
+          'thumbnailUrl': map['thumbnailUrl'],
+          'status': map['status'],
+          'sellerName': map['sellerName'],
+          'aiVerified': map['aiVerified'] == true || map['aiVerified'] == 1 ? 1 : 0,
+          'qualityLabel': map['qualityLabel'],
+          'isFavorite': map['isFavorite'] == true || map['isFavorite'] == 1 ? 1 : 0,
+          'createdAt': map['createdAt'],
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
     await batch.commit(noResult: true);
@@ -106,12 +125,35 @@ class LocalService {
 
   // --- Orders ---
   Future<void> saveOrders(List<Map<String, dynamic>> maps) async {
+    await replaceOrders(maps);
+  }
+
+  /// Xóa cache cũ rồi ghi lại — tránh giữ đơn stale / thiếu đơn mới sau checkout.
+  Future<void> replaceOrders(List<Map<String, dynamic>> maps) async {
     final db = await database;
     if (db == null) return;
-    
+
+    await db.delete('orders');
+    if (maps.isEmpty) return;
+
     final batch = db.batch();
     for (var map in maps) {
-      batch.insert('orders', map, conflictAlgorithm: ConflictAlgorithm.replace);
+      batch.insert(
+        'orders',
+        {
+          'id': map['id'],
+          'listingTitle': map['listingTitle'],
+          'buyerName': map['buyerName'],
+          'sellerName': map['sellerName'],
+          'unitPriceAtPurchase': map['unitPriceAtPurchase'],
+          'finalQuantity': map['finalQuantity'],
+          'totalPrice': map['totalPrice'],
+          'shippingAddress': map['shippingAddress'],
+          'status': map['status'],
+          'createdAt': map['createdAt'],
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
     }
     await batch.commit(noResult: true);
   }

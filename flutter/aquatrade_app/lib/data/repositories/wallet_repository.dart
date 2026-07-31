@@ -21,11 +21,10 @@ class WalletRepository {
     _api.parseData<dynamic>(response);
   }
 
+  /// BE chưa có endpoint withdraw — UI hiện snackbar, không gọi API.
   Future<void> withdraw(double amount, String bankAccount) async {
-    final response = await _api.post('/users/me/wallet/withdraw', data: {
-      'amount': amount,
-      'bankAccount': bankAccount,
-    });
-    _api.parseData<dynamic>(response);
+    throw UnsupportedError(
+      'Rút tiền chưa được hỗ trợ (thiếu POST /users/me/wallet/withdraw).',
+    );
   }
 }

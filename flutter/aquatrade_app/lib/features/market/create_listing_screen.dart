@@ -10,10 +10,14 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/models/listing_model.dart';
 import '../../providers/listing_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
+import '../../core/router/app_routes.dart';
 
 /// Form đăng sản phẩm — field khớp BE `ListingDto.CreateListingRequest`
 /// và mock web `AquaFront/.../Postings.jsx`.
@@ -96,7 +100,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       await context.read<ListingProvider>().createListing(listing);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đăng bán thành công!')),
+        const SnackBar(
+          content: Text(
+            'Đã đăng tin — hiển thị công khai trên Chợ (chế độ test, bỏ duyệt).',
+          ),
+        ),
       );
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -118,6 +126,19 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(title: 'Đăng sản phẩm'),
+        body: const AuthGateView(
+          reason: LoginReasons.listing,
+          from: AppRoutes.createListing,
+          title: 'Đăng nhập để đăng bán',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,

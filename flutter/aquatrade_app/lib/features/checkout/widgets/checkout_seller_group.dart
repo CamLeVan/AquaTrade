@@ -5,32 +5,44 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/status_chip.dart';
 
+class CheckoutLineItem {
+  const CheckoutLineItem({
+    required this.productName,
+    required this.quantity,
+    required this.priceLabel,
+    this.imageUrl,
+    this.imageAsset,
+    this.subtitle,
+    this.chipLabel,
+  });
+
+  final String productName;
+  final String? imageUrl;
+  final String? imageAsset;
+  final int quantity;
+  final String priceLabel;
+  final String? subtitle;
+  final String? chipLabel;
+}
+
 /// Nhóm SP theo 1 người bán trên màn xác nhận thanh toán.
 class CheckoutSellerGroup extends StatelessWidget {
   const CheckoutSellerGroup({
     super.key,
     required this.sellerName,
-    required this.sellerAvatar,
-    required this.badge,
-    required this.productName,
-    required this.productImage,
-    required this.quantity,
-    required this.priceLabel,
+    required this.items,
     required this.shippingLabel,
-    this.subtitle,
-    this.chipLabel,
+    this.sellerAvatarUrl,
+    this.sellerAvatarAsset,
+    this.badge = 'Người bán AquaTrade',
   });
 
   final String sellerName;
-  final String sellerAvatar;
+  final String? sellerAvatarUrl;
+  final String? sellerAvatarAsset;
   final String badge;
-  final String productName;
-  final String productImage;
-  final int quantity;
-  final String priceLabel;
+  final List<CheckoutLineItem> items;
   final String shippingLabel;
-  final String? subtitle;
-  final String? chipLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -46,21 +58,7 @@ class CheckoutSellerGroup extends StatelessWidget {
         children: [
           Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Image.asset(
-                  sellerAvatar,
-                  width: 36,
-                  height: 36,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 36,
-                    height: 36,
-                    color: AppColors.imagePlaceholder,
-                    child: const Icon(Icons.storefront, size: 18),
-                  ),
-                ),
-              ),
+              _avatar(),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -81,59 +79,10 @@ class CheckoutSellerGroup extends StatelessWidget {
               const Icon(Icons.verified, size: 16, color: AppColors.primary),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                child: Image.asset(
-                  productImage,
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 72,
-                    height: 72,
-                    color: AppColors.imagePlaceholder,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(productName,
-                        style: AppTypography.itemTitle.copyWith(fontSize: 14)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!,
-                          style: AppTypography.caption.copyWith(fontSize: 11)),
-                    ],
-                    if (chipLabel != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      StatusChip(
-                        label: chipLabel!,
-                        type: StatusChipType.successDeep,
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xs),
-                    Text('Số lượng: $quantity',
-                        style: AppTypography.caption.copyWith(fontSize: 12)),
-                    const SizedBox(height: 2),
-                    Text(
-                      priceLabel,
-                      style: AppTypography.itemTitle.copyWith(
-                        fontSize: 14,
-                        color: AppColors.onPrimaryDeep,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          for (final item in items) ...[
+            const SizedBox(height: AppSpacing.md),
+            _productRow(item),
+          ],
           const SizedBox(height: AppSpacing.sm),
           const Divider(height: 1, color: AppColors.borderFaint),
           const SizedBox(height: AppSpacing.sm),
@@ -156,6 +105,122 @@ class CheckoutSellerGroup extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _avatar() {
+    if (sellerAvatarUrl != null && sellerAvatarUrl!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Image.network(
+          sellerAvatarUrl!,
+          width: 36,
+          height: 36,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _avatarFallback(),
+        ),
+      );
+    }
+    if (sellerAvatarAsset != null && sellerAvatarAsset!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Image.asset(
+          sellerAvatarAsset!,
+          width: 36,
+          height: 36,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _avatarFallback(),
+        ),
+      );
+    }
+    return _avatarFallback();
+  }
+
+  Widget _avatarFallback() {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceHigh,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.storefront, size: 18, color: AppColors.primary),
+    );
+  }
+
+  Widget _productRow(CheckoutLineItem item) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          child: SizedBox(
+            width: 72,
+            height: 72,
+            child: _productImage(item),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.productName,
+                  style: AppTypography.itemTitle.copyWith(fontSize: 14)),
+              if (item.subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(item.subtitle!,
+                    style: AppTypography.caption.copyWith(fontSize: 11)),
+              ],
+              if (item.chipLabel != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                StatusChip(
+                  label: item.chipLabel!,
+                  type: StatusChipType.successDeep,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xs),
+              Text('Số lượng: ${item.quantity}',
+                  style: AppTypography.caption.copyWith(fontSize: 12)),
+              const SizedBox(height: 2),
+              Text(
+                item.priceLabel,
+                style: AppTypography.itemTitle.copyWith(
+                  fontSize: 14,
+                  color: AppColors.onPrimaryDeep,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _productImage(CheckoutLineItem item) {
+    if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
+      return Image.network(
+        item.imageUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _imageFallback(),
+      );
+    }
+    if (item.imageAsset != null && item.imageAsset!.isNotEmpty) {
+      return Image.asset(
+        item.imageAsset!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _imageFallback(),
+      );
+    }
+    return _imageFallback();
+  }
+
+  Widget _imageFallback() {
+    return const ColoredBox(
+      color: AppColors.imagePlaceholder,
+      child: Center(
+        child: Icon(Icons.set_meal, size: 28, color: AppColors.primary30),
       ),
     );
   }

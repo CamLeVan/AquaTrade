@@ -1,11 +1,17 @@
-enum OrderStatus { 
-  PENDING, 
-  ESCROW_LOCKED, 
-  IN_VIDEO_CALL, 
-  COUNTING_AI, 
-  COMPLETED, 
-  DISPUTED, 
-  CANCELLED 
+enum OrderStatus {
+  PENDING,
+  IN_VIDEO_CALL,
+  COUNTING_AI,
+  ESCROW_LOCKED,
+  PENDING_ADMIN_REVIEW,
+  PREPARING,
+  SHIPPING,
+  DELIVERED,
+  AI_VERIFIED,
+  READY_TO_PAYOUT,
+  COMPLETED,
+  DISPUTED,
+  CANCELLED,
 }
 
 class DigitalProofSummary {
@@ -80,7 +86,9 @@ class OrderModel {
   final String id;
   final String listingTitle;
   final String buyerName;
+  final String buyerId;
   final String sellerName;
+  final String sellerId;
   final double unitPriceAtPurchase;
   final int finalQuantity;
   final double totalPrice;
@@ -107,7 +115,9 @@ class OrderModel {
     required this.id,
     required this.listingTitle,
     required this.buyerName,
+    this.buyerId = '',
     required this.sellerName,
+    this.sellerId = '',
     required this.unitPriceAtPurchase,
     required this.finalQuantity,
     required this.totalPrice,
@@ -138,7 +148,9 @@ class OrderModel {
       id: json['id'] ?? '',
       listingTitle: json['listingTitle'] ?? '',
       buyerName: json['buyerName'] ?? '',
+      buyerId: json['buyerId']?.toString() ?? '',
       sellerName: json['sellerName'] ?? '',
+      sellerId: json['sellerId']?.toString() ?? '',
       unitPriceAtPurchase: (json['unitPriceAtPurchase'] as num?)?.toDouble() ?? 0.0,
       finalQuantity: json['finalQuantity'] ?? 0,
       totalPrice: (json['totalPrice'] as num?)?.toDouble() ?? 0.0,
@@ -171,7 +183,9 @@ class OrderModel {
       'id': id,
       'listingTitle': listingTitle,
       'buyerName': buyerName,
+      'buyerId': buyerId,
       'sellerName': sellerName,
+      'sellerId': sellerId,
       'unitPriceAtPurchase': unitPriceAtPurchase,
       'finalQuantity': finalQuantity,
       'totalPrice': totalPrice,

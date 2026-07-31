@@ -11,9 +11,11 @@ class ListingRepository {
   Future<List<ListingModel>> getListings({
     String? province,
     String? species,
-    bool forceRefresh = false,
+    String? sellerId,
+    bool forceRefresh = true,
   }) async {
-    if (!forceRefresh) {
+    // Mặc định luôn gọi BE — cache SQLite stale dễ làm Chợ “mất tin” sau hot restart.
+    if (!forceRefresh && sellerId == null) {
       final cachedJson = await _localService.getCachedListings();
       if (cachedJson.isNotEmpty) {
         return cachedJson.map((json) => ListingModel.fromJson(json)).toList();
@@ -25,15 +27,41 @@ class ListingRepository {
       queryParameters: {
         if (province != null && province.isNotEmpty) 'province': province,
         if (species != null && species.isNotEmpty) 'species': species,
+        if (sellerId != null && sellerId.isNotEmpty) 'sellerId': sellerId,
       },
     );
     final List<dynamic> data = _apiService.parseData<List<dynamic>>(response);
     final listings = data.map((json) => ListingModel.fromJson(json)).toList();
 
-    await _localService.saveListings(listings.map((e) => e.toJson()).toList());
+    if (sellerId == null) {
+      try {
+        await _localService.replaceListings(
+          listings.map(_cacheRow).toList(),
+        );
+      } catch (_) {
+        // Cache lỗi không được làm fail cả lần tải Chợ.
+      }
+    }
 
     return listings;
   }
+
+  Map<String, dynamic> _cacheRow(ListingModel l) => {
+        'id': l.id,
+        'title': l.title,
+        'category': l.category.name,
+        'species': l.species,
+        'province': l.province,
+        'pricePerFish': l.pricePerFish,
+        'availableQuantity': l.availableQuantity,
+        'thumbnailUrl': l.thumbnailUrl,
+        'status': l.status.name,
+        'sellerName': l.sellerName,
+        'aiVerified': l.aiVerified,
+        'qualityLabel': l.qualityLabel,
+        'isFavorite': l.isFavorite,
+        'createdAt': l.createdAt.toIso8601String(),
+      };
 
   Future<ListingModel> getListingDetail(String id) async {
     final response = await _apiService.get('/listings/$id');
@@ -67,10 +95,18 @@ class ListingRepository {
     }
   }
 
-  Future<List<ListingModel>> getSellerListings() async {
-    final response = await _apiService.get('/listings/my-listings');
-    final List<dynamic> data = _apiService.parseData<List<dynamic>>(response);
-    return data.map((json) => ListingModel.fromJson(json)).toList();
+  Future<List<ListingModel>> getSellerListings({String? sellerId}) async {
+    // Ưu tiên my-listings (mọi status trừ DELETED). Public ?sellerId= chỉ AVAILABLE.
+    try {
+      final response = await _apiService.get('/listings/my-listings');
+      final List<dynamic> data = _apiService.parseData<List<dynamic>>(response);
+      return data.map((json) => ListingModel.fromJson(json)).toList();
+    } catch (_) {
+      if (sellerId != null && sellerId.isNotEmpty) {
+        return getListings(sellerId: sellerId, forceRefresh: true);
+      }
+      rethrow;
+    }
   }
 
   Future<ListingModel> updatePrice(String id, double price) async {

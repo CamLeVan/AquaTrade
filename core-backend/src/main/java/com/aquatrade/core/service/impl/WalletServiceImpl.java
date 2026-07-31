@@ -94,16 +94,19 @@ public class WalletServiceImpl implements WalletService {
             throw new IllegalArgumentException("Số tiền nạp phải lớn hơn 0");
         }
 
-        // KHÔNG cộng tiền ngay lập tức
-        // Chỉ lưu lịch sử giao dịch ở trạng thái PENDING
+        // DEMO/test: cộng ví ngay — bỏ bước Admin duyệt. Đổi lại PENDING + approveDeposit khi production.
+        java.math.BigDecimal newBalance = user.getWalletBalance().add(request.getAmount());
+        user.setWalletBalance(newBalance);
+        userRepository.save(user);
+
         Transaction tx = Transaction.builder()
                         .user(user)
                         .amount(request.getAmount())
-                        .postBalance(user.getWalletBalance())
+                        .postBalance(newBalance)
                         .type(com.aquatrade.core.domain.enums.TransactionType.TOP_UP)
                         .paymentMethod(request.getPaymentMethod())
-                        .status(com.aquatrade.core.domain.enums.TransactionStatus.PENDING)
-                        .note("Nạp tiền vào ví qua " + request.getPaymentMethod())
+                        .status(com.aquatrade.core.domain.enums.TransactionStatus.SUCCESS)
+                        .note("Nạp tiền vào ví thành công (auto) — " + request.getPaymentMethod())
                         .build();
         transactionRepository.save(tx);
     }

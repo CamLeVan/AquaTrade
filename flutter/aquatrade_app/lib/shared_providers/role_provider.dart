@@ -9,8 +9,8 @@ enum UserRole {
 }
 
 /// Trạng thái hồ sơ đăng ký người bán — TÁCH RIÊNG khỏi [UserRole].
-/// Lý do: 1 user vẫn là Buyer nhưng có thể đang Seller-pending cùng lúc.
-/// Không nhồi trạng thái này vào [UserRole] (tránh 1 field cõng 2 khái niệm).
+/// Dùng cho UI onboarding (intro / chờ duyệt). Không dùng làm điều kiện
+/// [canSell] tạm thời — chờ BE có SellerStatus model riêng.
 enum SellerStatus {
   none, // chưa đăng ký bán
   pending, // đã gửi hồ sơ, chờ duyệt
@@ -18,11 +18,10 @@ enum SellerStatus {
 }
 
 /// Nguồn DUY NHẤT cho logic ẩn/hiện theo vai trò (role-aware).
-/// Mọi widget cần biết role/seller-status PHẢI đọc từ đây, không kiểm tra rải rác.
 class RoleProvider with ChangeNotifier {
   RoleProvider({
-    UserRole role = UserRole.seller,
-    SellerStatus sellerStatus = SellerStatus.active,
+    UserRole role = UserRole.buyer,
+    SellerStatus sellerStatus = SellerStatus.none,
   })  : _role = role,
         _sellerStatus = sellerStatus;
 
@@ -32,20 +31,20 @@ class RoleProvider with ChangeNotifier {
   UserRole get currentRole => _role;
   SellerStatus get sellerStatus => _sellerStatus;
 
-  /// Có quyền bán (hồ sơ đã duyệt) → thấy gian hàng, doanh số, rút tiền...
-  /// KHÔNG dùng Role.SELLER làm proxy — chờ SellerStatus chính thức.
-  bool get canSell => _sellerStatus == SellerStatus.active;
+  /// Tạm: tin Role.SELLER từ BE — không ép verificationStatus.
+  /// My Shop / FAB đăng bán / quyền bán dựa vào đây.
+  /// (Rút tiền vẫn chặn riêng vì BE chưa có endpoint.)
+  bool get canSell => _role == UserRole.seller;
 
-  /// Chỉ dùng hiển thị Dashboard (bento/hero Buyer vs Seller).
-  /// Map tạm từ [UserRole.seller] — KHÔNG tái dùng cho Rút tiền / Gian hàng
-  /// (những luồng đó phải dùng [canSell]).
+  /// Dashboard bento/hero Seller vs Buyer.
   bool get showSellerDashboard => _role == UserRole.seller;
 
-  /// Đang chờ duyệt hồ sơ người bán.
+  /// Đang chờ duyệt hồ sơ (onboarding UI) — không chặn canSell.
   bool get isPending => _sellerStatus == SellerStatus.pending;
 
-  /// Người mua thuần túy (chưa đăng ký bán, chưa chờ duyệt).
-  bool get isBuyerOnly => _sellerStatus == SellerStatus.none;
+  /// Người mua thuần túy (chưa đăng ký bán).
+  bool get isBuyerOnly =>
+      _role == UserRole.buyer && _sellerStatus == SellerStatus.none;
 
   void setRole(UserRole role) {
     if (_role == role) return;
@@ -54,18 +53,25 @@ class RoleProvider with ChangeNotifier {
   }
 
   /// Hydrate từ `GET /users/me` / sau login-register.
-  /// Cập nhật [UserRole] + chỉnh [SellerStatus] tối thiểu cho UI nhất quán:
-  /// - BUYER/ADMIN → [SellerStatus.none] (không canSell)
-  /// - SELLER + đang none → [SellerStatus.pending] (không auto-active /
-  ///   không mở Rút tiền; Gian hàng sẽ hiện view chờ duyệt / intro)
-  void syncAccountRoleOnly(UserRole role) {
+  /// Role = nguồn canSell. SellerStatus chỉ phản ánh UI onboarding tạm.
+  void syncFromAccount({
+    required UserRole role,
+    String? userStatus,
+    String? verificationStatus,
+  }) {
     _role = role;
     if (role == UserRole.buyer || role == UserRole.admin) {
       _sellerStatus = SellerStatus.none;
-    } else if (role == UserRole.seller && _sellerStatus == SellerStatus.none) {
-      _sellerStatus = SellerStatus.pending;
+    } else if (role == UserRole.seller) {
+      // Role.SELLER = đã là seller hợp lệ. Không map verification → pending
+      // (pending chỉ dành buyer nộp hồ sơ — tránh chặn MyShop).
+      _sellerStatus = SellerStatus.active;
     }
     notifyListeners();
+  }
+
+  void syncAccountRoleOnly(UserRole role) {
+    syncFromAccount(role: role);
   }
 
   void setSellerStatus(SellerStatus status) {
@@ -74,12 +80,11 @@ class RoleProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gửi hồ sơ đăng ký bán → chỉ đổi [SellerStatus], KHÔNG động vào [UserRole].
+  /// Buyer nộp hồ sơ bán → pending UI; role vẫn buyer cho đến BE đổi SELLER.
   void submitSellerApplication() {
     setSellerStatus(SellerStatus.pending);
   }
 
-  /// Chỉ dùng cho bản preview: đặt nhanh combo (role + status) để review UI.
   void applyPreview(UserRole role, SellerStatus status) {
     if (_role == role && _sellerStatus == status) return;
     _role = role;

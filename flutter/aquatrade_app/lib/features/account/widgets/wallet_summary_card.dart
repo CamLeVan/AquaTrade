@@ -6,7 +6,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/animations.dart';
 
 /// Card ví trên hub Tài khoản: số dư + Nạp tiền (+ Rút tiền nếu [showWithdraw]).
-/// Preview: số dư mock. Khi nối BE → `GET /users/me/wallet`.
+/// Tóm tắt số dư ví trên màn Tài khoản.
+/// Data: `GET /users/me/wallet` qua [WalletProvider] (parent truyền [balanceLabel]).
 class WalletSummaryCard extends StatelessWidget {
   const WalletSummaryCard({
     super.key,

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_routes.dart';
-import 'package:flutter/services.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -11,14 +9,19 @@ import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
 
-/// Màn kết quả nạp tiền thành công (Stitch: Nạp tiền thành công).
+/// Màn kết quả nạp tiền.
+/// DEMO: deposit cộng ví ngay → `pendingApproval=false`. Production có thể bật lại PENDING.
 class TopupSuccessScreen extends StatelessWidget {
   const TopupSuccessScreen({
     super.key,
     this.amountLabel = '1.000.000',
+    this.methodLabel = 'Chuyển khoản',
+    this.pendingApproval = true,
   });
 
   final String amountLabel;
+  final String methodLabel;
+  final bool pendingApproval;
 
   @override
   Widget build(BuildContext context) {
@@ -45,22 +48,31 @@ class TopupSuccessScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const PulseFade(
-                  child: Icon(Icons.check_circle,
-                      size: 88, color: AppColors.primary),
+                PulseFade(
+                  child: Icon(
+                    pendingApproval
+                        ? Icons.hourglass_top_rounded
+                        : Icons.check_circle,
+                    size: 88,
+                    color: AppColors.primary,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Nạp tiền thành công!',
+            pendingApproval
+                ? 'Đã gửi yêu cầu nạp tiền!'
+                : 'Nạp tiền thành công!',
             textAlign: TextAlign.center,
             style: AppTypography.heading.copyWith(fontSize: 24, height: 32 / 24),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Số dư của bạn đã được cập nhật',
+            pendingApproval
+                ? 'Yêu cầu đang chờ Admin duyệt — số dư chưa đổi ngay.'
+                : 'Số dư của bạn đã được cập nhật',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(fontWeight: FontWeight.w500),
           ),
@@ -130,43 +142,11 @@ class TopupSuccessScreen extends StatelessWidget {
                             const Icon(Icons.account_balance,
                                 size: 18, color: AppColors.primary),
                             const SizedBox(width: AppSpacing.xs),
-                            Text('Chuyển khoản',
+                            Text(methodLabel,
                                 style: AppTypography.itemTitle
                                     .copyWith(fontSize: 14)),
                           ],
                         ),
-                      ),
-                      _dashed(),
-                      _row(
-                        'Mã giao dịch',
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('NT123456',
-                                style: AppTypography.itemTitle
-                                    .copyWith(fontSize: 14)),
-                            const SizedBox(width: AppSpacing.xxs),
-                            PressableScale(
-                              onTap: () {
-                                Clipboard.setData(
-                                    const ClipboardData(text: 'NT123456'));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text('Đã sao chép mã giao dịch')),
-                                );
-                              },
-                              child: const Icon(Icons.content_copy,
-                                  size: 14, color: AppColors.primary),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _dashed(),
-                      _row(
-                        'Thời gian',
-                        trailing: Text('14:22 - 24/05/2024',
-                            style: AppTypography.itemTitle
-                                .copyWith(fontSize: 14)),
                       ),
                       _dashed(),
                       _row(
@@ -186,7 +166,7 @@ class TopupSuccessScreen extends StatelessWidget {
                                   size: 6, color: AppColors.primary),
                               const SizedBox(width: 6),
                               Text(
-                                'HOÀN TẤT',
+                                pendingApproval ? 'CHỜ DUYỆT' : 'HOÀN TẤT',
                                 style: AppTypography.chip.copyWith(
                                   letterSpacing: 0.8,
                                   color: AppColors.onPrimaryDeep,
@@ -210,7 +190,7 @@ class TopupSuccessScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
-            label: 'Xem lịch sử giao dịch',
+            label: 'Xem ví của tôi',
             uppercase: true,
             variant: AppButtonVariant.softTeal,
             onPressed: () => context.go(AppRoutes.wallet),

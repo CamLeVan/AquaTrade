@@ -1,15 +1,24 @@
+import 'dart:io';
+
 import '../models/order_model.dart';
 import '../models/dispute_model.dart';
 import '../services/remote/api_service.dart';
+import '../services/remote/cloudinary_service.dart';
 import '../services/local/local_service.dart';
 
 class OrderRepository {
   final ApiService _api;
   final LocalService _local;
+  late final CloudinaryService _cloudinary = CloudinaryService(_api);
 
   OrderRepository(this._api, this._local);
 
-  Future<List<OrderModel>> getMyOrders({bool forceRefresh = false}) async {
+  Future<CloudinaryUploadResult> uploadAiVideo(File file) =>
+      _cloudinary.uploadVideo(file);
+
+  Future<List<OrderModel>> getMyOrders({bool forceRefresh = true}) async {
+    // Mặc định luôn gọi BE — cache SQLite cũ dễ làm "mất đơn" sau hot restart
+    // (checkout cập nhật memory nhưng không ghi cache; hoặc cache stale chặn API).
     if (!forceRefresh) {
       final cached = await _local.getCachedOrders();
       if (cached.isNotEmpty) {
@@ -24,9 +33,26 @@ class OrderRepository {
         .map(OrderModel.fromJson)
         .toList();
 
-    await _local.saveOrders(orders.map((o) => o.toJson()).toList());
+    try {
+      await _local.replaceOrders(orders.map(_cacheRow).toList());
+    } catch (_) {
+      // Cache lỗi không được làm fail cả lần tải đơn.
+    }
     return orders;
   }
+
+  Map<String, dynamic> _cacheRow(OrderModel o) => {
+        'id': o.id,
+        'listingTitle': o.listingTitle,
+        'buyerName': o.buyerName,
+        'sellerName': o.sellerName,
+        'unitPriceAtPurchase': o.unitPriceAtPurchase,
+        'finalQuantity': o.finalQuantity,
+        'totalPrice': o.totalPrice,
+        'shippingAddress': o.shippingAddress,
+        'status': o.status.name,
+        'createdAt': o.createdAt.toIso8601String(),
+      };
 
   Future<List<OrderModel>> getSellerOrders() async {
     final response = await _api.get('/orders/seller');
@@ -90,14 +116,14 @@ class OrderRepository {
     required String orderId,
     required String videoUrl,
     required String videoPublicId,
-    required String batchName,
-    required int batchExpectedQuantity,
+    String? batchName,
+    int? batchExpectedQuantity,
   }) async {
     final response = await _api.post('/orders/$orderId/start-ai', data: {
       'videoUrl': videoUrl,
       'videoPublicId': videoPublicId,
-      'batchName': batchName,
-      'batchExpectedQuantity': batchExpectedQuantity,
+      if (batchName != null && batchName.isNotEmpty) 'batchName': batchName,
+      if (batchExpectedQuantity != null) 'batchExpectedQuantity': batchExpectedQuantity,
     });
     _api.parseData<dynamic>(response);
   }

@@ -60,12 +60,15 @@ class _QuantityStepperState extends State<QuantityStepper> {
 
   @override
   Widget build(BuildContext context) {
-    final btnSize = widget.dense ? 24.0 : 32.0;
-    final iconSize = 16.0;
+    final btnSize = widget.dense ? 22.0 : 32.0;
+    final iconSize = widget.dense ? 14.0 : 16.0;
 
     return Container(
-      height: widget.dense ? 32 : null,
-      padding: EdgeInsets.all(widget.dense ? AppSpacing.xxs : 5),
+      height: widget.dense ? 30 : null,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.dense ? 2 : 5,
+        vertical: widget.dense ? 2 : 5,
+      ),
       decoration: BoxDecoration(
         color: widget.dense ? AppColors.imagePlaceholder : AppColors.segmentTrack,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -88,18 +91,23 @@ class _QuantityStepperState extends State<QuantityStepper> {
                 : null,
           ),
           SizedBox(
-            width: widget.dense ? 40 : 64,
+            width: widget.dense ? 28 : 64,
             child: TextField(
               controller: _controller,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: widget.dense
-                  ? AppTypography.body.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold)
-                  : AppTypography.itemTitle.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+                  ? AppTypography.body.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    )
+                  : AppTypography.itemTitle
+                      .copyWith(fontSize: 14, fontWeight: FontWeight.bold),
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                contentPadding: EdgeInsets.symmetric(vertical: 2, horizontal: 0),
                 border: InputBorder.none,
               ),
               onChanged: (val) {

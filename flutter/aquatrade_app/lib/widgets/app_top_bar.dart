@@ -1,7 +1,9 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../core/router/app_routes.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
@@ -129,7 +131,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           color: AppColors.textPrimary,
-          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+          tooltip: 'Quay lại',
+          onPressed: onBack ?? () => _defaultBack(context),
         ),
         if (!centerTitle) const SizedBox(width: AppSpacing.xs),
         Expanded(
@@ -146,6 +149,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: 48),
       ],
     );
+  }
+
+  /// go_router: ưu tiên [GoRouter.pop]; nếu không còn stack (VD vào bằng `go`) → Home.
+  static void _defaultBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(AppRoutes.home);
   }
 }
 

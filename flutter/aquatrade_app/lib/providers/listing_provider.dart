@@ -56,7 +56,11 @@ class ListingProvider with ChangeNotifier {
 
     try {
       final newListing = await _repository.createListing(listing);
-      _listings.insert(0, newListing);
+      _sellerListings.insert(0, newListing);
+      // DEMO: tin AVAILABLE → đẩy Chợ + invalidate bằng fetch lại từ BE.
+      if (newListing.status == ListingStatus.AVAILABLE) {
+        await fetchListings();
+      }
       _state = ListingState.success;
     } catch (e) {
       _state = ListingState.error;
@@ -114,9 +118,9 @@ class ListingProvider with ChangeNotifier {
   List<ListingModel> _pendingListings = [];
   List<ListingModel> get pendingListings => _pendingListings;
 
-  Future<void> fetchSellerListings() async {
+  Future<void> fetchSellerListings({String? sellerId}) async {
     try {
-      _sellerListings = await _repository.getSellerListings();
+      _sellerListings = await _repository.getSellerListings(sellerId: sellerId);
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();

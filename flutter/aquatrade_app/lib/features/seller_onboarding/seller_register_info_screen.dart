@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/onboarding_stepper.dart';
 
 /// Bước 1 luồng đăng ký người bán: thông tin gian hàng + tài khoản nhận tiền.
@@ -33,6 +37,19 @@ class _SellerRegisterInfoScreenState extends State<SellerRegisterInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(title: 'Đăng ký người bán'),
+        body: const AuthGateView(
+          reason: LoginReasons.seller,
+          from: AppRoutes.sellerRegisterInfo,
+          title: 'Đăng nhập để đăng ký bán',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,

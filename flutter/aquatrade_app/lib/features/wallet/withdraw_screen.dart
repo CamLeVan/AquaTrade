@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../providers/wallet_provider.dart';
-import 'package:flutter/services.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 
-/// Màn Rút tiền — Seller only (Stitch: Rút Tiền Seller Only).
-/// Preview mock — BE chưa có withdraw API.
+/// Màn Rút tiền — Seller only.
+/// BE chưa có withdraw API → nút xác nhận chỉ hiện snackbar "Chưa hỗ trợ".
 class WithdrawScreen extends StatefulWidget {
   const WithdrawScreen({super.key});
 
@@ -66,6 +66,22 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Rút tiền',
+          centerTitle: true,
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.wallet,
+          from: AppRoutes.walletWithdraw,
+          title: 'Đăng nhập để rút tiền',
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
@@ -106,24 +122,15 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                 label: 'Xác nhận rút tiền',
                 uppercase: true,
                 onPressed: _amount > 0
-                    ? () async {
-                        try {
-                          await context.read<WalletProvider>().withdraw(
-                            amount: _amount.toDouble(),
-                            bankAccount: 'Vietcombank **** 8899',
-                          );
-                          if (mounted) {
-                            context.push(
-                              '${AppRoutes.walletWithdrawSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
-                            );
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Rút tiền: $e')),
-                            );
-                          }
-                        }
+                    ? () {
+                        // BE chưa có POST /users/me/wallet/withdraw — không gọi API (tránh 404).
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Rút tiền chưa được hỗ trợ. Vui lòng thử lại sau.',
+                            ),
+                          ),
+                        );
                       }
                     : null,
               ),

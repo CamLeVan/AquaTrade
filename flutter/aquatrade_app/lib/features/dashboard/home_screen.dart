@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/models/listing_model.dart';
 import '../../data/models/seller_stats_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../providers/listing_provider.dart';
 import '../../providers/wallet_provider.dart';
@@ -98,12 +99,13 @@ class _HomeScreenState extends State<HomeScreen> {
         context.watch<RoleProvider>().showSellerDashboard;
     final sellerStats = context.watch<DashboardProvider>().sellerStats;
     final listings = context.watch<ListingProvider>().listings;
+    final cartCount = context.watch<CartProvider>().totalItemCount;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
-        cartBadgeCount: 3,
+        cartBadgeCount: cartCount,
         hasNotification: true,
         onCart: () => context.push(AppRoutes.cart),
       ),
@@ -132,7 +134,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHero(bool showSellerDashboard, SellerStatsModel? stats) {
     final auth = context.watch<AuthProvider>();
     final isAuthenticated = auth.isAuthenticated;
-    final displayName = isAuthenticated && _displayName.isNotEmpty ? _displayName : 'Khách';
+    final fromAuth = auth.currentUser?.fullName.trim();
+    // Ưu tiên fullName từ AuthProvider (tránh shell giữ tên user cũ).
+    final displayName = !isAuthenticated
+        ? 'Khách'
+        : (fromAuth != null && fromAuth.isNotEmpty)
+            ? fromAuth
+            : (_displayName.isNotEmpty ? _displayName : 'Khách');
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),

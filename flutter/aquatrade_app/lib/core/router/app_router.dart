@@ -2,7 +2,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
+import '../../features/auth/splash_screen.dart';
 import '../../features/account/account_screen.dart';
+import '../../features/account/profile_screen.dart';
+import '../../features/ai_scan/ai_scan_hub_screen.dart';
+import '../../features/ai_scan/ai_order_pick_screen.dart';
+import '../../features/ai_scan/ai_order_count_screen.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_confirm_screen.dart';
 import '../../features/checkout/checkout_error_balance_screen.dart';
@@ -25,14 +30,48 @@ import '../../features/chat/chat_screen.dart';
 import '../../features/wallet/withdraw_screen.dart';
 import '../../features/wallet/withdraw_success_screen.dart';
 import '../../features/admin/admin_console_screen.dart';
+import '../../providers/auth_provider.dart';
 import 'app_routes.dart';
 import 'preview_catalog_screen.dart';
 
-/// GoRouter tập trung. Preview: [initialLocation] = [AppRoutes.preview].
-GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
+/// Redirect chỉ lo splash + tránh Login khi đã auth.
+/// Guest vào được các route cần login; UI khoá (AuthGateView) / sheet (goLoginRequired).
+String? _authRedirect(AuthProvider auth, GoRouterState state) {
+  final loc = state.matchedLocation;
+  final isSplash = loc == AppRoutes.splash;
+  final isAuthRoute = loc == AppRoutes.login || loc == AppRoutes.register;
+
+  if (auth.sessionStatus == SessionStatus.unknown) {
+    return isSplash ? null : AppRoutes.splash;
+  }
+
+  if (isSplash) {
+    return AppRoutes.home;
+  }
+
+  if (auth.isAuthenticated && isAuthRoute) {
+    final from = state.uri.queryParameters['from'];
+    if (from != null && from.isNotEmpty) return from;
+    return AppRoutes.home;
+  }
+
+  return null;
+}
+
+/// GoRouter tập trung. [auth] dùng cho redirect + [refreshListenable].
+GoRouter createAppRouter({
+  required AuthProvider auth,
+  String initialLocation = AppRoutes.splash,
+}) {
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: auth,
+    redirect: (context, state) => _authRedirect(auth, state),
     routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
       GoRoute(
         path: AppRoutes.preview,
         builder: (context, state) => const PreviewCatalogScreen(),
@@ -81,10 +120,20 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         ],
       ),
 
-      // Full-screen routes (không có bottom nav)
       GoRoute(
         path: AppRoutes.aiScan,
-        builder: (context, state) => const AiScanPlaceholderScreen(),
+        builder: (context, state) => const AiScanHubScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.aiScanOrders,
+        builder: (context, state) => const AiOrderPickScreen(),
+      ),
+      GoRoute(
+        path: '/ai-scan/orders/:orderId',
+        builder: (context, state) {
+          final orderId = state.pathParameters['orderId'] ?? '';
+          return AiOrderCountScreen(orderId: orderId);
+        },
       ),
       GoRoute(
         path: '${AppRoutes.product}/:listingId',
@@ -122,7 +171,13 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
       ),
       GoRoute(
         path: AppRoutes.checkoutSuccess,
-        builder: (context, state) => const CheckoutSuccessScreen(),
+        builder: (context, state) {
+          final extra = state.extra;
+          final ids = extra is List
+              ? extra.map((e) => e.toString()).toList()
+              : const <String>[];
+          return CheckoutSuccessScreen(orderIds: ids);
+        },
       ),
       GoRoute(
         path: AppRoutes.checkoutErrorBalance,
@@ -143,8 +198,12 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
       GoRoute(
         path: AppRoutes.walletTopupSuccess,
         builder: (context, state) {
-          final amount = state.uri.queryParameters['amount'] ?? '1.000.000';
-          return TopupSuccessScreen(amountLabel: amount);
+          final q = state.uri.queryParameters;
+          return TopupSuccessScreen(
+            amountLabel: q['amount'] ?? '1.000.000',
+            methodLabel: q['method'] ?? 'Chuyển khoản',
+            pendingApproval: q['pending'] != '0',
+          );
         },
       ),
       GoRoute(
@@ -159,12 +218,19 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.home}) {
         },
       ),
       GoRoute(
+        path: AppRoutes.profile,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.orders,
         builder: (context, state) => const OrderHistoryScreen(),
       ),
       GoRoute(
         path: AppRoutes.orderDetail,
-        builder: (context, state) => const OrderDetailScreen(),
+        builder: (context, state) {
+          final orderId = state.uri.queryParameters['orderId'] ?? '';
+          return OrderDetailScreen(orderId: orderId);
+        },
       ),
       GoRoute(
         path: AppRoutes.sellerRegisterInfo,

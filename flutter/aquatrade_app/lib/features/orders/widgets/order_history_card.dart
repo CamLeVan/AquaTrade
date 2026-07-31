@@ -3,26 +3,90 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../data/models/order_model.dart';
 import '../../../widgets/animations.dart';
 import '../../../widgets/status_chip.dart';
 
+/// Tab filter UI ↔ BE status (audit):
+/// CHỜ TT ≈ PENDING / ESCROW_LOCKED
+/// ĐANG GIAO ≈ SHIPPING
+/// HOÀN THÀNH ≈ COMPLETED
+/// ĐÃ HỦY ≈ CANCELLED
 enum OrderStatusFilter { all, awaitingPayment, shipping, completed, cancelled }
+
+extension OrderStatusFilterX on OrderStatusFilter {
+  bool matches(OrderStatus status) {
+    switch (this) {
+      case OrderStatusFilter.all:
+        return true;
+      case OrderStatusFilter.awaitingPayment:
+        return status == OrderStatus.PENDING ||
+            status == OrderStatus.ESCROW_LOCKED;
+      case OrderStatusFilter.shipping:
+        return status == OrderStatus.SHIPPING;
+      case OrderStatusFilter.completed:
+        return status == OrderStatus.COMPLETED;
+      case OrderStatusFilter.cancelled:
+        return status == OrderStatus.CANCELLED;
+    }
+  }
+}
+
+extension OrderStatusUiX on OrderStatus {
+  String get historyLabel {
+    switch (this) {
+      case OrderStatus.PENDING:
+      case OrderStatus.ESCROW_LOCKED:
+        return 'Chờ thanh toán';
+      case OrderStatus.SHIPPING:
+        return 'Đang giao';
+      case OrderStatus.COMPLETED:
+        return 'Hoàn thành';
+      case OrderStatus.CANCELLED:
+        return 'Đã hủy';
+      default:
+        return name;
+    }
+  }
+
+  StatusChipType get historyChipType {
+    switch (this) {
+      case OrderStatus.PENDING:
+      case OrderStatus.ESCROW_LOCKED:
+        return StatusChipType.tertiary;
+      case OrderStatus.SHIPPING:
+        return StatusChipType.info;
+      case OrderStatus.COMPLETED:
+        return StatusChipType.successDeep;
+      case OrderStatus.CANCELLED:
+        return StatusChipType.errorSoft;
+      default:
+        return StatusChipType.info;
+    }
+  }
+
+  bool get historyShowDot => this == OrderStatus.SHIPPING;
+
+  String get historyPrimaryAction =>
+      this == OrderStatus.COMPLETED ? 'MUA LẠI' : 'CHI TIẾT';
+}
 
 /// Card 1 đơn trong danh sách lịch sử mua.
 class OrderHistoryCard extends StatelessWidget {
   const OrderHistoryCard({
     super.key,
     required this.sellerName,
-    required this.sellerAvatar,
     required this.statusLabel,
     required this.statusType,
     required this.productName,
-    required this.productImage,
     required this.variant,
     required this.quantityLabel,
     required this.unitPriceLabel,
     required this.totalLabel,
     required this.primaryActionLabel,
+    this.sellerAvatar,
+    this.productImage,
+    this.productImageUrl,
     this.onPrimary,
     this.onProof,
     this.onTap,
@@ -30,12 +94,13 @@ class OrderHistoryCard extends StatelessWidget {
   });
 
   final String sellerName;
-  final String sellerAvatar;
+  final String? sellerAvatar;
   final String statusLabel;
   final StatusChipType statusType;
   final bool statusShowDot;
   final String productName;
-  final String productImage;
+  final String? productImage;
+  final String? productImageUrl;
   final String variant;
   final String quantityLabel;
   final String unitPriceLabel;
@@ -68,17 +133,11 @@ class OrderHistoryCard extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.asset(
-                    sellerAvatar,
+                  child: _thumb(
+                    asset: sellerAvatar,
                     width: 28,
                     height: 28,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 28,
-                      height: 28,
-                      color: AppColors.imagePlaceholder,
-                      child: const Icon(Icons.storefront, size: 14),
-                    ),
+                    fallback: Icons.storefront,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -99,16 +158,12 @@ class OrderHistoryCard extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  child: Image.asset(
-                    productImage,
+                  child: _thumb(
+                    asset: productImage,
+                    url: productImageUrl,
                     width: 64,
                     height: 64,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 64,
-                      height: 64,
-                      color: AppColors.imagePlaceholder,
-                    ),
+                    fallback: Icons.set_meal,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -177,6 +232,45 @@ class OrderHistoryCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _thumb({
+    String? asset,
+    String? url,
+    required double width,
+    required double height,
+    required IconData fallback,
+  }) {
+    Widget child;
+    if (asset != null && asset.isNotEmpty) {
+      child = Image.asset(
+        asset,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _placeholder(width, height, fallback),
+      );
+    } else if (url != null && url.isNotEmpty) {
+      child = Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _placeholder(width, height, fallback),
+      );
+    } else {
+      child = _placeholder(width, height, fallback);
+    }
+    return SizedBox(width: width, height: height, child: child);
+  }
+
+  Widget _placeholder(double w, double h, IconData icon) {
+    return Container(
+      width: w,
+      height: h,
+      color: AppColors.imagePlaceholder,
+      child: Icon(icon, size: w * 0.4, color: AppColors.primary30),
     );
   }
 

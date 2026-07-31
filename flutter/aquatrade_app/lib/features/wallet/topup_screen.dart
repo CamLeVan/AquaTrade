@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/wallet_model.dart';
+import '../../providers/wallet_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
 
-/// Màn Nạp tiền vào ví (Stitch: Nạp Tiền Vào Ví chuẩn hóa màu).
+/// Màn Nạp tiền vào ví.
+/// Wire: `POST /users/me/wallet/deposit` — DEMO: BE cộng số dư ngay (không chờ Admin).
 class TopupScreen extends StatefulWidget {
   const TopupScreen({super.key});
 
@@ -30,13 +36,20 @@ class _TopupScreenState extends State<TopupScreen> {
   ];
 
   int _amount = 1000000;
-  int _method = 0; // 0 bank, 1 QR, 2 e-wallet
+  int _method = 0; // 0 BANK_TRANSFER, 1 VNPAY (QR), 2 MOMO
+  bool _submitting = false;
   late final TextEditingController _ctrl;
 
   @override
   void initState() {
     super.initState();
     _ctrl = TextEditingController(text: _format(_amount));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.read<AuthProvider>().isAuthenticated) {
+        context.read<WalletProvider>().fetchWallet();
+      }
+    });
   }
 
   @override
@@ -69,8 +82,80 @@ class _TopupScreenState extends State<TopupScreen> {
     });
   }
 
+  PaymentMethod get _beMethod {
+    switch (_method) {
+      case 1:
+        return PaymentMethod.VNPAY;
+      case 2:
+        return PaymentMethod.MOMO;
+      case 0:
+      default:
+        return PaymentMethod.BANK_TRANSFER;
+    }
+  }
+
+  String get _methodLabel {
+    switch (_method) {
+      case 1:
+        return 'Quét mã QR';
+      case 2:
+        return 'Ví điện tử';
+      default:
+        return 'Chuyển khoản';
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_amount <= 0 || _submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await context.read<WalletProvider>().deposit(
+            amount: _amount.toDouble(),
+            paymentMethod: _beMethod.name,
+          );
+      if (!mounted) return;
+      // Refresh số dư trước khi sang màn success.
+      await context.read<WalletProvider>().fetchWallet();
+      if (!mounted) return;
+      context.push(
+        '${AppRoutes.walletTopupSuccess}'
+        '?amount=${Uri.encodeComponent(_format(_amount))}'
+        '&method=${Uri.encodeComponent(_methodLabel)}'
+        '&pending=0',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Nạp tiền vào ví',
+          centerTitle: true,
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.wallet,
+          from: AppRoutes.walletTopup,
+          title: 'Đăng nhập để nạp tiền',
+        ),
+      );
+    }
+
+    final balance = context.watch<WalletProvider>().wallet?.balance;
+    final balanceText = balance != null
+        ? AppFormatters.formatNumber(balance.round())
+        : '0';
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
@@ -89,13 +174,9 @@ class _TopupScreenState extends State<TopupScreen> {
           padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.md),
           child: AppButton(
-            label: 'Xác nhận nạp tiền',
+            label: _submitting ? 'Đang gửi...' : 'Xác nhận nạp tiền',
             uppercase: true,
-            onPressed: _amount > 0
-                ? () => context.push(
-                      '${AppRoutes.walletTopupSuccess}?amount=${Uri.encodeComponent(_format(_amount))}',
-                    )
-                : null,
+            onPressed: (_amount > 0 && !_submitting) ? _submit : null,
           ),
         ),
       ),
@@ -103,9 +184,10 @@ class _TopupScreenState extends State<TopupScreen> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xl),
         children: [
-          _balanceBanner(),
+          _balanceBanner(balanceText),
           const SizedBox(height: AppSpacing.lg),
-          Text('Số tiền cần nạp', style: AppTypography.itemTitle.copyWith(fontSize: 14)),
+          Text('Số tiền cần nạp',
+              style: AppTypography.itemTitle.copyWith(fontSize: 14)),
           const SizedBox(height: AppSpacing.xxs),
           Text('Hạn mức: 500.000.000đ',
               style: AppTypography.caption.copyWith(fontSize: 11)),
@@ -164,19 +246,12 @@ class _TopupScreenState extends State<TopupScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           _infoNote(),
-          const SizedBox(height: AppSpacing.lg),
-          Text('Lịch sử nạp tiền gần đây',
-              style: AppTypography.itemTitle.copyWith(fontSize: 14)),
-          const SizedBox(height: AppSpacing.sm),
-          _recent('10:30 • 25 Th05, 2024', '+5.000.000đ'),
-          const SizedBox(height: AppSpacing.xs),
-          _recent('14:20 • 24 Th05, 2024', '+2.000.000đ'),
         ],
       ),
     );
   }
 
-  Widget _balanceBanner() {
+  Widget _balanceBanner(String balanceText) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -195,7 +270,7 @@ class _TopupScreenState extends State<TopupScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('12.450.000',
+              Text(balanceText,
                   style: AppTypography.heading
                       .copyWith(fontSize: 28, color: AppColors.onDark)),
               const SizedBox(width: AppSpacing.xs),
@@ -281,7 +356,7 @@ class _TopupScreenState extends State<TopupScreen> {
                     children: [
                       Text('Chuyển khoản ngân hàng',
                           style: AppTypography.itemTitle.copyWith(fontSize: 14)),
-                      Text('Xác nhận tự động 1-3 phút',
+                      Text('Chờ Admin duyệt (theo BE)',
                           style: AppTypography.caption.copyWith(fontSize: 11)),
                     ],
                   ),
@@ -295,7 +370,7 @@ class _TopupScreenState extends State<TopupScreen> {
               const SizedBox(height: AppSpacing.sm),
               _copyRow('Số tài khoản:', '0987654321'),
               _copyRow('Ngân hàng:', 'Techcombank', copyable: false),
-              _copyRow('Nội dung:', 'AQ 123456'),
+              _copyRow('Nội dung:', 'AQ NAPTIEN'),
             ],
           ],
         ),
@@ -385,8 +460,7 @@ class _TopupScreenState extends State<TopupScreen> {
         children: [
           Text(label, style: AppTypography.caption.copyWith(fontSize: 12)),
           const Spacer(),
-          Text(value,
-              style: AppTypography.itemTitle.copyWith(fontSize: 13)),
+          Text(value, style: AppTypography.itemTitle.copyWith(fontSize: 13)),
           if (copyable) ...[
             const SizedBox(width: AppSpacing.xxs),
             PressableScale(
@@ -420,39 +494,11 @@ class _TopupScreenState extends State<TopupScreen> {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              'Tiền được cộng ngay lập tức với QR/Ví điện tử, riêng chuyển khoản ngân hàng cần 1-3 phút xác nhận.',
-              style: AppTypography.caption.copyWith(fontSize: 12, height: 18 / 12),
+              'BE tạo yêu cầu nạp ở trạng thái CHỜ DUYỆT — số dư chỉ tăng sau khi Admin duyệt. Không cộng tiền tức thì.',
+              style:
+                  AppTypography.caption.copyWith(fontSize: 12, height: 18 / 12),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _recent(String time, String amount) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.segmentTrack,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.add_circle, color: AppColors.primary, size: 20),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Nạp tiền từ ngân hàng',
-                    style: AppTypography.itemTitle.copyWith(fontSize: 13)),
-                Text(time, style: AppTypography.caption.copyWith(fontSize: 11)),
-              ],
-            ),
-          ),
-          Text(amount,
-              style: AppTypography.itemTitle
-                  .copyWith(fontSize: 13, color: AppColors.primary)),
         ],
       ),
     );

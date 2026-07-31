@@ -6,46 +6,84 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../providers/order_provider.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/order_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/order_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
 import '../../widgets/status_chip.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/order_history_card.dart';
 
-class _OrderMock {
-  const _OrderMock({
+class _OrderRow {
+  const _OrderRow({
     required this.filter,
     required this.sellerName,
-    required this.sellerAvatar,
     required this.statusLabel,
     required this.statusType,
     required this.productName,
-    required this.productImage,
     required this.variant,
     required this.quantityLabel,
     required this.unitPriceLabel,
     required this.totalLabel,
     required this.primaryAction,
+    this.id = '',
+    this.sellerAvatar,
+    this.productImage,
+    this.productImageUrl,
     this.statusShowDot = false,
   });
 
+  final String id;
   final OrderStatusFilter filter;
   final String sellerName;
-  final String sellerAvatar;
+  final String? sellerAvatar;
   final String statusLabel;
   final StatusChipType statusType;
   final bool statusShowDot;
   final String productName;
-  final String productImage;
+  final String? productImage;
+  final String? productImageUrl;
   final String variant;
   final String quantityLabel;
   final String unitPriceLabel;
   final String totalLabel;
   final String primaryAction;
+
+  factory _OrderRow.fromModel(OrderModel o) {
+    return _OrderRow(
+      id: o.id,
+      filter: _filterFor(o.status),
+      sellerName: o.sellerName.isNotEmpty ? o.sellerName : 'Người bán',
+      statusLabel: o.status.historyLabel,
+      statusType: o.status.historyChipType,
+      statusShowDot: o.status.historyShowDot,
+      productName:
+          o.listingTitle.isNotEmpty ? o.listingTitle : 'Đơn hàng AquaTrade',
+      productImageUrl: o.digitalProof?.aiImageUrl,
+      variant: o.shippingAddress.isNotEmpty ? o.shippingAddress : '—',
+      quantityLabel: 'x${o.finalQuantity} con',
+      unitPriceLabel: AppFormatters.formatCurrency(o.unitPriceAtPurchase),
+      totalLabel: AppFormatters.formatCurrency(o.totalPrice),
+      primaryAction: o.status.historyPrimaryAction,
+    );
+  }
+
+  static OrderStatusFilter _filterFor(OrderStatus status) {
+    if (status == OrderStatus.PENDING || status == OrderStatus.ESCROW_LOCKED) {
+      return OrderStatusFilter.awaitingPayment;
+    }
+    if (status == OrderStatus.SHIPPING) return OrderStatusFilter.shipping;
+    if (status == OrderStatus.COMPLETED) return OrderStatusFilter.completed;
+    if (status == OrderStatus.CANCELLED) return OrderStatusFilter.cancelled;
+    return OrderStatusFilter.all;
+  }
 }
 
-/// Màn Lịch sử đơn mua (Stitch) — mở từ Tài khoản.
+/// Màn Lịch sử đơn mua.
+/// Wire: `GET /orders/my` — không có query status trên BE → lọc tab ở client.
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
 
@@ -54,23 +92,16 @@ class OrderHistoryScreen extends StatefulWidget {
 }
 
 class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().fetchMyOrders();
-    });
-  }
   static const _filters = [
     (OrderStatusFilter.all, 'TẤT CẢ'),
-    (OrderStatusFilter.awaitingPayment, 'CHỜ THANH TOÁN'),
+    (OrderStatusFilter.awaitingPayment, 'CHỜ TT'),
     (OrderStatusFilter.shipping, 'ĐANG GIAO'),
     (OrderStatusFilter.completed, 'HOÀN THÀNH'),
     (OrderStatusFilter.cancelled, 'ĐÃ HỦY'),
   ];
 
-  static const _orders = [
-    _OrderMock(
+  static const _mockOrders = [
+    _OrderRow(
       filter: OrderStatusFilter.completed,
       sellerName: 'Vinh Sang Aqua Farm',
       sellerAvatar: 'assets/images/market/seller_thanh_long.jpg',
@@ -84,7 +115,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       totalLabel: '1.560.000₫',
       primaryAction: 'MUA LẠI',
     ),
-    _OrderMock(
+    _OrderRow(
       filter: OrderStatusFilter.shipping,
       sellerName: 'GreenFish',
       sellerAvatar: 'assets/images/market/seller_can_gio.jpg',
@@ -94,12 +125,12 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       productName: 'Cá Chẽm Phi Lê Tươi (Khay 500g)',
       productImage: 'assets/images/market/ca_chem.jpg',
       variant: 'Tươi sống - Giao nhanh',
-      quantityLabel: 'x1',
+      quantityLabel: 'x1 con',
       unitPriceLabel: '185.000₫',
       totalLabel: '215.000₫',
       primaryAction: 'CHI TIẾT',
     ),
-    _OrderMock(
+    _OrderRow(
       filter: OrderStatusFilter.cancelled,
       sellerName: 'GreenWave Hatcheries',
       sellerAvatar: 'assets/images/market/vendor_mekong.jpg',
@@ -108,7 +139,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       productName: 'Trứng Cá Hồi Cao Cấp (100g)',
       productImage: 'assets/images/market/ca_hoi.jpg',
       variant: 'Nhập khẩu Na Uy',
-      quantityLabel: 'x1',
+      quantityLabel: 'x1 con',
       unitPriceLabel: '450.000₫',
       totalLabel: '450.000₫',
       primaryAction: 'CHI TIẾT',
@@ -117,21 +148,86 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
   OrderStatusFilter _selectedFilter = OrderStatusFilter.all;
 
-  void _openDetail() => context.push(AppRoutes.orderDetail);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.read<AuthProvider>().isAuthenticated) {
+        context.read<OrderProvider>().fetchMyOrders();
+      }
+    });
+  }
+
+  List<_OrderRow> _rows(OrderProvider orders) {
+    final api = orders.orders;
+    final authenticated = context.read<AuthProvider>().isAuthenticated;
+
+    // Đã login: chỉ hiện data API (kể cả rỗng) — không fallback mock giả.
+    if (authenticated) {
+      if (_selectedFilter == OrderStatusFilter.all) {
+        return api.map(_OrderRow.fromModel).toList();
+      }
+      return api
+          .where((o) => _selectedFilter.matches(o.status))
+          .map(_OrderRow.fromModel)
+          .toList();
+    }
+
+    // Guest không vào được màn này (AuthGate); mock chỉ còn cho preview/test.
+    if (_selectedFilter == OrderStatusFilter.all) return _mockOrders;
+    return _mockOrders.where((o) => o.filter == _selectedFilter).toList();
+  }
+
+  void _openDetail(String orderId) {
+    if (orderId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đơn demo — chưa có orderId từ API')),
+      );
+      return;
+    }
+    context.push(AppRoutes.orderDetailPath(orderId));
+  }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final items = _orders.where((o) {
-      if (_selectedFilter == OrderStatusFilter.all) return true;
-      return o.filter == _selectedFilter;
-    }).toList();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: AppTopBar.subPage(
+          title: 'Lịch sử đơn mua',
+          centerTitle: true,
+          onBack: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.account);
+            }
+          },
+        ),
+        body: const AuthGateView(
+          reason: LoginReasons.orders,
+          from: AppRoutes.orders,
+          title: 'Đăng nhập để xem đơn hàng',
+        ),
+      );
+    }
+
+    final orderProvider = context.watch<OrderProvider>();
+    final items = _rows(orderProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
         title: 'Lịch sử đơn mua',
         centerTitle: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRoutes.account);
+          }
+        },
         trailing: PressableScale(
           onTap: () {},
           child: const SizedBox(
@@ -143,102 +239,97 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       body: Column(
         children: [
           _filterBar(),
-          if (!auth.isAuthenticated)
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.lock_outline, size: 64, color: AppColors.primary),
+          Expanded(
+              child: RefreshIndicator(
+                onRefresh: () =>
+                    context.read<OrderProvider>().fetchMyOrders(),
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                      AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
+                  itemCount: items.isEmpty ? 1 : items.length + 1,
+                  separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
-                      Text('Bạn chưa đăng nhập', style: AppTypography.itemTitle.copyWith(fontSize: 18)),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Vui lòng đăng nhập để xem lịch sử đơn hàng của bạn.',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      ElevatedButton(
-                        onPressed: () => context.push(AppRoutes.login),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  itemBuilder: (context, i) {
+                    if (items.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xl),
+                        child: Column(
+                          children: [
+                            Icon(Icons.receipt_long,
+                                size: 28,
+                                color: AppColors.textSecondary
+                                    .withValues(alpha: 0.4)),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              orderProvider.isLoading
+                                  ? 'ĐANG TẢI...'
+                                  : 'KHÔNG CÓ ĐƠN HÀNG',
+                              style: AppTypography.chip.copyWith(
+                                letterSpacing: 0.8,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Text('ĐĂNG NHẬP NGAY'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
-              itemCount: items.length + 1,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: AppSpacing.md),
-              itemBuilder: (context, i) {
-                if (i == items.length) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.lg),
-                    child: Column(
-                      children: [
-                        Icon(Icons.receipt_long,
-                            size: 28,
-                            color:
-                                AppColors.textSecondary.withValues(alpha: 0.4)),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'KHÔNG CÒN ĐƠN HÀNG NÀO KHÁC',
-                          style: AppTypography.chip.copyWith(
-                            letterSpacing: 0.8,
-                            color: AppColors.textMuted,
-                          ),
+                      );
+                    }
+                    if (i == items.length) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
+                        child: Column(
+                          children: [
+                            Icon(Icons.receipt_long,
+                                size: 28,
+                                color: AppColors.textSecondary
+                                    .withValues(alpha: 0.4)),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              'KHÔNG CÒN ĐƠN HÀNG NÀO KHÁC',
+                              style: AppTypography.chip.copyWith(
+                                letterSpacing: 0.8,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }
-                final o = items[i];
-                return OrderHistoryCard(
-                  sellerName: o.sellerName,
-                  sellerAvatar: o.sellerAvatar,
-                  statusLabel: o.statusLabel,
-                  statusType: o.statusType,
-                  statusShowDot: o.statusShowDot,
-                  productName: o.productName,
-                  productImage: o.productImage,
-                  variant: o.variant,
-                  quantityLabel: o.quantityLabel,
-                  unitPriceLabel: o.unitPriceLabel,
-                  totalLabel: o.totalLabel,
-                  primaryActionLabel: o.primaryAction,
-                  onTap: _openDetail,
-                  onPrimary: o.primaryAction == 'CHI TIẾT'
-                      ? _openDetail
-                      : () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Mua lại — sẽ nối sau')),
-                          );
-                        },
-                  onProof: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Bằng chứng số — sẽ nối sau')),
+                      );
+                    }
+                    final o = items[i];
+                    return OrderHistoryCard(
+                      sellerName: o.sellerName,
+                      sellerAvatar: o.sellerAvatar,
+                      statusLabel: o.statusLabel,
+                      statusType: o.statusType,
+                      statusShowDot: o.statusShowDot,
+                      productName: o.productName,
+                      productImage: o.productImage,
+                      productImageUrl: o.productImageUrl,
+                      variant: o.variant,
+                      quantityLabel: o.quantityLabel,
+                      unitPriceLabel: o.unitPriceLabel,
+                      totalLabel: o.totalLabel,
+                      primaryActionLabel: o.primaryAction,
+                      onTap: () => _openDetail(o.id),
+                      onPrimary: o.primaryAction == 'CHI TIẾT'
+                          ? () => _openDetail(o.id)
+                          : () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Mua lại — sẽ nối sau')),
+                              );
+                            },
+                      onProof: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Bằng chứng số — sẽ nối sau')),
+                        );
+                      },
                     );
                   },
-                );
-              },
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -268,7 +359,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                 label,
                 style: AppTypography.chip.copyWith(
                   letterSpacing: 0.6,
-                  color: active ? AppColors.onPrimary : AppColors.textSecondary,
+                  color:
+                      active ? AppColors.onPrimary : AppColors.textSecondary,
                 ),
               ),
             ),

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -11,7 +9,6 @@ import '../../data/models/listing_model.dart';
 import '../../data/models/order_model.dart';
 import '../../providers/listing_provider.dart';
 import '../../providers/order_provider.dart';
-import '../../widgets/animations.dart';
 import '../../widgets/status_chip.dart';
 import 'widgets/managed_product_card.dart';
 import 'widgets/order_card.dart';
@@ -33,6 +30,7 @@ class _MyShopViewState extends State<MyShopView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // my-listings: gồm cả PENDING_REVIEW (public ?sellerId= chỉ AVAILABLE).
       context.read<ListingProvider>().fetchSellerListings();
       context.read<OrderProvider>().fetchMyOrders(isSeller: true);
     });
@@ -40,18 +38,12 @@ class _MyShopViewState extends State<MyShopView> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 40),
       children: [
-        ListView(
-          padding: const EdgeInsets.only(bottom: 40),
-          children: [
-            _innerTabs(),
-            const SizedBox(height: AppSpacing.lg),
-            if (_tab == 0) ..._ordersTab() else ..._productsTab(),
-          ],
-        ),
-        if (_tab == 1)
-          Positioned(right: 4, bottom: 24, child: _createFab()),
+        _innerTabs(),
+        const SizedBox(height: AppSpacing.lg),
+        if (_tab == 0) ..._ordersTab() else ..._productsTab(),
       ],
     );
   }
@@ -203,6 +195,18 @@ class _MyShopViewState extends State<MyShopView> {
         return 'Đang gọi video';
       case OrderStatus.COUNTING_AI:
         return 'Đang đếm AI';
+      case OrderStatus.PENDING_ADMIN_REVIEW:
+        return 'Chờ admin duyệt';
+      case OrderStatus.PREPARING:
+        return 'Đang chuẩn bị';
+      case OrderStatus.SHIPPING:
+        return 'Đang giao';
+      case OrderStatus.DELIVERED:
+        return 'Đã giao';
+      case OrderStatus.AI_VERIFIED:
+        return 'AI đã xác minh';
+      case OrderStatus.READY_TO_PAYOUT:
+        return 'Chờ chi trả';
       case OrderStatus.COMPLETED:
         return 'Hoàn thành';
       case OrderStatus.DISPUTED:
@@ -241,7 +245,7 @@ class _MyShopViewState extends State<MyShopView> {
               const Icon(Icons.storefront, size: 48, color: AppColors.textSecondary),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Bạn chưa có sản phẩm nào trong gian hàng.\nHãy bấm nút "+" bên dưới để đăng sản phẩm mới!',
+                'Bạn chưa có sản phẩm nào trong gian hàng.\nHãy bấm "ĐĂNG BÁN THỦY SẢN" để đăng sản phẩm mới!',
                 style: AppTypography.body.copyWith(color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
@@ -259,7 +263,8 @@ class _MyShopViewState extends State<MyShopView> {
                 : l.status == ListingStatus.PENDING_REVIEW
                     ? 'Chờ duyệt'
                     : 'Đã ẩn',
-            assetPath: l.thumbnailUrl.isNotEmpty ? null : 'assets/images/market/tom_su.jpg',
+            assetPath: null,
+            // Không fallback ảnh tôm giả khi thiếu thumbnail.
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -326,41 +331,6 @@ class _MyShopViewState extends State<MyShopView> {
       child: Text(upper ? text.toUpperCase() : text,
           style: AppTypography.chip.copyWith(
               fontSize: upper ? 9 : 12, height: 1.4, color: fg)),
-    );
-  }
-
-  Widget _createFab() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        PressableScale(
-          pressedScale: 0.95,
-          onTap: () => context.push(AppRoutes.createListing),
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 6)),
-              ],
-            ),
-            child: const Icon(Icons.add, size: 30, color: AppColors.onPrimary),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text('Tạo mới',
-              style: AppTypography.chip.copyWith(
-                  fontSize: 10, height: 15 / 10, color: AppColors.primary)),
-        ),
-      ],
     );
   }
 }

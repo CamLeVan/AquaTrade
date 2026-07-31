@@ -38,7 +38,7 @@ public class ListingController {
     public ResponseEntity<ApiResponse<ListingDto>> createListing(
             @Valid @RequestBody ListingDto.CreateListingRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-                listingService.createListing(request), "Tạo tin đăng thành công và đang chờ duyệt"));
+                listingService.createListing(request), "Tạo tin đăng thành công"));
     }
 
     @PutMapping("/{id}")

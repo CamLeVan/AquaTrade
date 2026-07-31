@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/models/listing_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/listing_provider.dart';
 import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
 import '../../widgets/status_chip.dart';
+import '../auth/auth_navigation.dart';
 
 class AdminConsoleScreen extends StatefulWidget {
   const AdminConsoleScreen({super.key});
@@ -21,6 +25,8 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!context.read<AuthProvider>().isAuthenticated) return;
       try {
         context.read<ListingProvider>().fetchPendingListings();
       } catch (_) {}
@@ -29,6 +35,19 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(title: 'Quản trị'),
+        body: const AuthGateView(
+          reason: LoginReasons.generic,
+          from: AppRoutes.adminConsole,
+          title: 'Đăng nhập để quản trị',
+        ),
+      );
+    }
+
     ListingProvider? listingProvider;
     try {
       listingProvider = context.watch<ListingProvider>();

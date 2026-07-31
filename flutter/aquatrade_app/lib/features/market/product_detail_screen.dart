@@ -9,14 +9,16 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/utils/formatters.dart';
 import '../../providers/listing_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../data/models/listing_model.dart';
+import '../auth/auth_navigation.dart';
 import 'widgets/ai_analysis_panel.dart';
 import 'widgets/product_bottom_bar.dart';
 
-/// Màn Chi tiết sản phẩm (Figma node 2012:880 + Stitch "Chi Tiết Sản Phẩm").
+/// Chi tiết sản phẩm — bind `GET /listings/{id}` (không hardcode Figma).
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, this.listingId});
 
@@ -30,6 +32,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _tab = 0; // 0 Thông số, 1 Phân tích AI, 2 Mô tả
   ListingModel? _listing;
   bool _loading = false;
+  String? _error;
 
   @override
   void initState() {
@@ -40,14 +43,38 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _fetchDetail() async {
-    setState(() => _loading = true);
-    final detail = await context.read<ListingProvider>().fetchListingDetail(widget.listingId!);
-    if (mounted) {
-      setState(() {
-        _listing = detail;
-        _loading = false;
-      });
-    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final detail =
+        await context.read<ListingProvider>().fetchListingDetail(widget.listingId!);
+    if (!mounted) return;
+    setState(() {
+      _listing = detail;
+      _loading = false;
+      if (detail == null) {
+        _error = context.read<ListingProvider>().errorMessage.isNotEmpty
+            ? context.read<ListingProvider>().errorMessage
+            : 'Không tải được sản phẩm';
+      }
+    });
+  }
+
+  String? get _imageUrl {
+    final l = _listing;
+    if (l == null) return null;
+    if (l.thumbnailUrl.isNotEmpty) return l.thumbnailUrl;
+    if (l.imageUrls.isNotEmpty) return l.imageUrls.first;
+    return null;
+  }
+
+  String get _qualityBadge {
+    final l = _listing;
+    if (l == null) return '';
+    if (l.qualityLabel.trim().isNotEmpty) return l.qualityLabel.trim().toUpperCase();
+    if (l.aiVerified) return 'AI ĐÃ XÁC MINH';
+    return 'CHƯA CÓ AI';
   }
 
   @override
@@ -58,6 +85,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
+
+    if (widget.listingId != null &&
+        widget.listingId!.isNotEmpty &&
+        _listing == null) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(
+          title: 'Chi tiết sản phẩm',
+          centerTitle: true,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Text(
+              _error ?? 'Không tìm thấy sản phẩm',
+              textAlign: TextAlign.center,
+              style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final listing = _listing;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -75,36 +126,69 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
       ),
       bottomNavigationBar: ProductBottomBar(
-        unitPrice: _listing?.pricePerFish ?? 462500,
-        onNegotiate: () {},
-        onAddToCart: (selectedQuantity) async {
+        unitPrice: listing?.pricePerFish ?? 0,
+        onNegotiate: () {
           final auth = context.read<AuthProvider>();
           if (!auth.isAuthenticated) {
-            context.push(AppRoutes.login);
+            final from = listing != null
+                ? AppRoutes.productOf(listing.id)
+                : AppRoutes.product;
+            goLoginRequired(
+              context,
+              from: from,
+              reason: LoginReasons.chat,
+            );
             return;
           }
-          if (_listing != null) {
-            await context.read<CartProvider>().addToCart(_listing!, selectedQuantity);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Đã thêm $selectedQuantity sản phẩm vào giỏ hàng!')),
-              );
-            }
+          // Chat đàm phán — UI triển khai sau.
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Đàm phán giá sẽ mở hộp thoại chat ở bước sau.'),
+            ),
+          );
+        },
+        onAddToCart: (selectedQuantity) async {
+          final auth = context.read<AuthProvider>();
+          final from = listing != null
+              ? AppRoutes.productOf(listing.id)
+              : AppRoutes.product;
+          if (!auth.isAuthenticated) {
+            goLoginRequired(
+              context,
+              from: from,
+              reason: LoginReasons.cart,
+            );
+            return;
           }
+          if (listing == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('Chưa có dữ liệu sản phẩm để thêm giỏ')),
+            );
+            return;
+          }
+          final ok = await context
+              .read<CartProvider>()
+              .addToCart(listing, selectedQuantity);
           if (mounted) {
-            context.push(AppRoutes.cart);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(
+                      ok
+                          ? 'Đã thêm $selectedQuantity sản phẩm vào giỏ hàng!'
+                          : 'Không thêm được — tin demo không thanh toán được.')),
+            );
+            if (ok) context.push(AppRoutes.cart);
           }
         },
         onBookmark: () {},
       ),
       body: ListView(
-        // Hero nằm ngay dưới top bar như Figma (top bar blur, không đè ảnh).
         padding: EdgeInsets.only(
           top: MediaQuery.of(context).padding.top + 61,
         ),
         children: [
-          _hero(context),
-          // Card thông tin đè lên hero 24px như Figma.
+          _hero(),
           Transform.translate(
             offset: const Offset(0, -AppSpacing.lg),
             child: Padding(
@@ -113,14 +197,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _headerCard(),
+                  _headerCard(listing),
                   const SizedBox(height: AppSpacing.xl),
                   _tabBar(),
                   const SizedBox(height: AppSpacing.lg),
                   switch (_tab) {
-                    0 => _specsGrid(),
+                    0 => _specsGrid(listing),
                     1 => const AiAnalysisPanel(),
-                    _ => _description(),
+                    _ => _description(listing),
                   },
                   const SizedBox(height: AppSpacing.lg),
                   _noteCard(),
@@ -133,15 +217,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _hero(BuildContext context) {
+  Widget _hero() {
+    final url = _imageUrl;
     return SizedBox(
       height: 406,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/images/market/tom_the_detail.jpg',
-              fit: BoxFit.cover),
-          // Mờ dần xuống nền surface để card bên dưới nổi lên.
+          if (url != null)
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, error, stackTrace) => _imagePlaceholder(),
+            )
+          else
+            _imagePlaceholder(),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -155,33 +245,32 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Positioned(
             left: AppSpacing.lg,
             bottom: AppSpacing.lg,
-            child: PulseFade(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x1A000000),
-                        blurRadius: 15,
-                        offset: Offset(0, 10)),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.verified,
-                        size: 14, color: AppColors.onPrimary),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      'CHẤT LƯỢNG XÁC THỰC AI',
-                      style: AppTypography.chip.copyWith(
-                          letterSpacing: 1, color: AppColors.onPrimary),
-                    ),
-                  ],
-                ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_listing?.aiVerified ?? false)
+                    ? AppColors.primary
+                    : AppColors.textSecondary,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    (_listing?.aiVerified ?? false)
+                        ? Icons.verified
+                        : Icons.info_outline,
+                    size: 14,
+                    color: AppColors.onPrimary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    _qualityBadge,
+                    style: AppTypography.chip.copyWith(
+                        letterSpacing: 1, color: AppColors.onPrimary),
+                  ),
+                ],
               ),
             ),
           ),
@@ -190,7 +279,39 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _headerCard() {
+  Widget _imagePlaceholder() {
+    return ColoredBox(
+      color: AppColors.imagePlaceholder,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.set_meal, size: 56, color: AppColors.primary30),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Chưa có ảnh sản phẩm',
+              style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _headerCard(ListingModel? listing) {
+    final title = listing?.title.isNotEmpty == true ? listing!.title : 'Sản phẩm';
+    final seller =
+        listing?.sellerName.isNotEmpty == true ? listing!.sellerName : 'Người bán';
+    final priceLabel = listing != null
+        ? NumberFormat.currency(locale: 'vi_VN', symbol: '₫')
+            .format(listing.pricePerFish)
+        : '—';
+    final chip = listing?.qualityLabel.trim().isNotEmpty == true
+        ? listing!.qualityLabel.trim().toUpperCase()
+        : (listing?.species.isNotEmpty == true
+            ? listing!.species.toUpperCase()
+            : 'THỦY SẢN');
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -209,7 +330,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(_listing?.title ?? 'Tôm Sú',
+                child: Text(title,
                     style: AppTypography.heading.copyWith(
                         fontSize: 24,
                         height: 30 / 24,
@@ -224,7 +345,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   color: AppColors.primary10,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 ),
-                child: Text('TƯƠI SỐNG',
+                child: Text(chip,
                     style: AppTypography.chip.copyWith(
                         letterSpacing: 1, color: AppColors.primary)),
               ),
@@ -244,25 +365,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: const Icon(Icons.store, size: 16, color: AppColors.primary),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Text(_listing?.sellerName ?? 'Mekong Aqua Farms',
-                  style: AppTypography.itemTitle.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary)),
-              const SizedBox(width: AppSpacing.xs),
-              Text('•',
-                  style: AppTypography.caption
-                      .copyWith(color: AppColors.primary)),
-              const SizedBox(width: AppSpacing.xs),
-              Text('NHÀ CUNG CẤP CAO CẤP',
-                  style: AppTypography.caption
-                      .copyWith(letterSpacing: -0.5)),
+              Flexible(
+                child: Text(seller,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.itemTitle.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary)),
+              ),
+              if (listing?.province.isNotEmpty == true) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Text('•',
+                    style: AppTypography.caption
+                        .copyWith(color: AppColors.primary)),
+                const SizedBox(width: AppSpacing.xs),
+                Text(listing!.province.toUpperCase(),
+                    style: AppTypography.caption
+                        .copyWith(letterSpacing: -0.5)),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(_listing != null ? NumberFormat.currency(locale: 'vi_VN', symbol: '₫').format(_listing!.pricePerFish) : '462,500',
+              Text(priceLabel,
                   style: AppTypography.heading.copyWith(
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
@@ -330,12 +456,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _specsGrid() {
-    const specs = [
-      ('KÍCH CỠ', '0.5 - 1.5 cm'),
-      ('XUẤT XỨ', 'Cà Mau, VN'),
-      ('SỐ LƯỢNG', '5.000 con'),
-      ('NHIỆT ĐỘ', '0°C - 4°C'),
+  Widget _specsGrid(ListingModel? listing) {
+    final sizeLabel = listing == null
+        ? '—'
+        : '${AppFormatters.formatNumber(listing.sizeMin)} - ${AppFormatters.formatNumber(listing.sizeMax)} cm';
+    final qty = listing == null
+        ? '—'
+        : '${AppFormatters.formatNumber(listing.availableQuantity > 0 ? listing.availableQuantity : listing.estimatedQuantity)} con';
+    final specs = [
+      ('KÍCH CỠ', sizeLabel),
+      ('XUẤT XỨ', listing?.province.isNotEmpty == true ? listing!.province : '—'),
+      ('SỐ LƯỢNG', qty),
+      ('LOÀI', listing?.species.isNotEmpty == true ? listing!.species : '—'),
     ];
     return Column(
       children: [
@@ -373,36 +505,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _description() {
+  Widget _description(ListingModel? listing) {
+    final text = listing?.description.trim().isNotEmpty == true
+        ? listing!.description.trim()
+        : 'Chưa có mô tả chi tiết cho sản phẩm này.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Được nuôi trồng bằng công nghệ bio-floc tiên tiến, Tôm Sú của chúng tôi '
-          'có kết cấu chắc thịt và vị ngọt tự nhiên. Có thể truy xuất nguồn gốc từ '
-          'trang trại đến bàn ăn thông qua sổ cái mã hóa của AquaTrade.',
+          text,
           style: AppTypography.body.copyWith(height: 22 / 14),
         ),
-        const SizedBox(height: AppSpacing.md),
-        _checkItem('Không sử dụng kháng sinh trong chăn nuôi'),
-        const SizedBox(height: AppSpacing.sm),
-        _checkItem('Nguồn cung bền vững từ Đồng bằng sông Cửu Long'),
-      ],
-    );
-  }
-
-  Widget _checkItem(String text) {
-    return Row(
-      children: [
-        const Icon(Icons.check_circle, size: 18, color: AppColors.primary),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(text,
-              style: AppTypography.caption.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textStrong)),
-        ),
+        if (listing?.status == ListingStatus.PENDING_REVIEW) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Tin đăng đang chờ duyệt — chưa bán công khai trên Chợ.',
+            style: AppTypography.caption.copyWith(
+              fontStyle: FontStyle.italic,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
       ],
     );
   }

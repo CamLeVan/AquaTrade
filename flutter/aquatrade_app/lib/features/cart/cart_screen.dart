@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
-import '../../providers/cart_provider.dart';
-import '../../providers/order_provider.dart';
-import '../../providers/auth_provider.dart';
-import '../../data/models/cart_item_model.dart';
-import '../orders/order_history_screen.dart';
 
+import '../../core/router/app_routes.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/models/cart_item_model.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../widgets/animations.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_top_bar.dart';
+import '../../widgets/auth_gate_view.dart';
+import '../auth/auth_navigation.dart';
+import 'widgets/cart_checkbox.dart';
+import 'widgets/cart_item_card.dart';
+
+/// Giỏ hàng — Figma node 2109:3238.
+/// Data: cart local (listing từ BE khi add). Checkout → `AppRoutes.checkout`.
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
@@ -15,347 +28,361 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  bool _isCheckingOut = false;
+  bool _editing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CartProvider>().loadCart();
+      if (!mounted) return;
+      if (context.read<AuthProvider>().isAuthenticated) {
+        context.read<CartProvider>().loadCart();
+      }
     });
+  }
+
+  String _money(num v) {
+    final n = AppFormatters.formatNumber(v);
+    return '$n' 'đ';
+  }
+
+  String? _imageUrl(CartItemModel item) {
+    final t = item.listing.thumbnailUrl;
+    if (t.isNotEmpty) return t;
+    if (item.listing.imageUrls.isNotEmpty) return item.listing.imageUrls.first;
+    return null;
+  }
+
+  int _selectedSellerCount(CartProvider cart) {
+    final names = <String>{};
+    for (final item in cart.selectedItems) {
+      names.add(
+        item.listing.sellerName.isNotEmpty
+            ? item.listing.sellerName
+            : 'Người bán',
+      );
+    }
+    return names.length;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cartProvider = context.watch<CartProvider>();
-    final orderProvider = context.watch<OrderProvider>();
+    final auth = context.watch<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: const AppTopBar.subPage(title: 'Giỏ hàng'),
+        body: const AuthGateView(
+          reason: LoginReasons.cart,
+          from: AppRoutes.cart,
+          title: 'Đăng nhập để xem giỏ hàng',
+        ),
+      );
+    }
 
-    final groupedItems = cartProvider.itemsBySeller;
+    final cart = context.watch<CartProvider>();
+    final count = cart.totalItemCount;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Giỏ hàng', style: TextStyle(fontWeight: FontWeight.bold)),
-        elevation: 0,
-      ),
-      body: _isCheckingOut || orderProvider.isLoading
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Đang tạo đơn hàng và thanh toán...', style: TextStyle(fontWeight: FontWeight.w600)),
-                ],
+      backgroundColor: AppColors.surface,
+      appBar: AppTopBar.subPage(
+        title: 'Giỏ hàng ($count)',
+        trailing: count == 0
+            ? null
+            : PressableScale(
+                onTap: () => setState(() => _editing = !_editing),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                  child: Text(
+                    _editing ? 'Xong' : 'Sửa',
+                    style: AppTypography.body.copyWith(
+                      fontSize: 14,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
               ),
-            )
-          : cartProvider.totalItemCount == 0
-              ? _buildEmptyState(theme)
+      ),
+      body: cart.isLoading && count == 0
+          ? const Center(child: CircularProgressIndicator())
+          : count == 0
+              ? _emptyState()
               : Column(
                   children: [
-                    // Header với tùy chọn Chọn tất cả
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                      child: Row(
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          24,
+                        ),
                         children: [
-                          Checkbox(
-                            value: cartProvider.isAllSelected,
-                            onChanged: (val) {
-                              cartProvider.toggleAll(val ?? false);
-                            },
-                          ),
-                          Text(
-                            'Chọn tất cả (${cartProvider.totalItemCount} sản phẩm)',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () {
-                              _showDeleteConfirmDialog(context, cartProvider);
-                            },
-                            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                            label: const Text('Xóa sạch'),
-                            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                          ),
+                          for (final entry in cart.itemsBySeller.entries) ...[
+                            _sellerHeader(
+                              cart,
+                              sellerName: entry.key,
+                              items: entry.value,
+                            ),
+                            const SizedBox(height: AppSpacing.sm + 4),
+                            for (final item in entry.value) ...[
+                              CartItemCard(
+                                name: item.listing.title,
+                                price: _money(item.listing.pricePerFish),
+                                quantity: item.quantity,
+                                checked: item.isSelected,
+                                imageUrl: _imageUrl(item),
+                                chipLabel: item.listing.qualityLabel
+                                        .trim()
+                                        .isNotEmpty
+                                    ? item.listing.qualityLabel
+                                        .trim()
+                                        .toUpperCase()
+                                    : 'GIÁ ĐÃ THỎA THUẬN',
+                                showRemove: _editing,
+                                onCheckChanged: (_) => cart
+                                    .toggleSelection(item.listing.id),
+                                onQuantityChanged: (q) => cart.updateQuantity(
+                                  item.listing.id,
+                                  q,
+                                ),
+                                onRemove: () => _confirmRemove(cart, item),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
+                            const SizedBox(height: AppSpacing.lg),
+                          ],
+                          _suggestionCard(),
+                          const SizedBox(height: 120),
                         ],
                       ),
                     ),
-
-                    // Danh sách sản phẩm gom theo Seller
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: groupedItems.keys.length,
-                        itemBuilder: (context, index) {
-                          final sellerName = groupedItems.keys.elementAt(index);
-                          final items = groupedItems[sellerName]!;
-
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Seller Header
-                                  Row(
-                                    children: [
-                                      Icon(Icons.store_outlined, color: theme.colorScheme.primary),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        sellerName,
-                                        style: theme.textTheme.titleMedium?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const Divider(height: 20),
-
-                                  // Seller's Cart Items
-                                  ListView.separated(
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    itemCount: items.length,
-                                    separatorBuilder: (_, __) => const Divider(height: 24),
-                                    itemBuilder: (context, itemIdx) {
-                                      final item = items[itemIdx];
-                                      return _buildCartItemRow(context, item, cartProvider, theme);
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
-                    // Thanh toán Bottom Bar
-                    _buildCheckoutBar(context, cartProvider, theme),
+                    _footerBar(cart),
                   ],
                 ),
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.shopping_cart_outlined,
-                size: 80,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Giỏ hàng của bạn đang trống!',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Hãy khám phá thị trường và chọn mua những chú cá giống chất lượng tốt nhất được bảo trợ bởi AI Bioscan.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              onPressed: () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                }
-              },
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Quay lại mua sắm ngay'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCartItemRow(
-    BuildContext context,
-    CartItemModel item,
-    CartProvider cartProvider,
-    ThemeData theme,
-  ) {
-    final subtotal = item.listing.pricePerFish * item.quantity;
-
+  Widget _sellerHeader(
+    CartProvider cart, {
+    required String sellerName,
+    required List<CartItemModel> items,
+  }) {
+    final allSelected = cart.isSellerAllSelected(sellerName);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Checkbox chọn sản phẩm
-        Checkbox(
-          value: item.isSelected,
-          onChanged: (_) {
-            cartProvider.toggleSelection(item.listing.id);
-          },
+        CartCheckbox(
+          checked: allSelected,
+          onChanged: (v) => cart.toggleSeller(sellerName, v),
         ),
-
-        // Thumbnail ảnh sản phẩm
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 80,
-            height: 80,
-            color: Colors.grey[100],
-            child: item.listing.thumbnailUrl.isNotEmpty
-                ? Image.network(
-                    item.listing.thumbnailUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.waves, color: Colors.blue),
-                  )
-                : const Icon(Icons.waves, color: Colors.blue),
+        const SizedBox(width: 11),
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceHigh,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.borderSoft),
           ),
+          child: const Icon(Icons.store, size: 16, color: AppColors.primary),
         ),
-        const SizedBox(width: 12),
-
-        // Chi tiết thông tin sản phẩm
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                item.listing.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Loài: ${item.listing.species} | Nguồn: ${item.listing.province}',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 8),
-              
-              // Đơn giá
-              Text(
-                '₫${NumberFormat("#,###").format(item.listing.pricePerFish)} /con',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Hiển thị số lượng đã chọn cố định (Không chỉnh sửa tại giỏ hàng)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.grey[300]!),
-                ),
+              Flexible(
                 child: Text(
-                  'Số lượng: ${item.quantity} ${item.listing.category.name == 'CA' ? 'con' : 'kg'}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Colors.grey[800],
+                  sellerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.itemTitle.copyWith(
+                    fontSize: 14,
+                    height: 20 / 14,
+                    letterSpacing: -0.35,
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
+              const Icon(Icons.verified, size: 16, color: AppColors.primary),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-
-        // Cột tiền & Xóa
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            IconButton(
-              icon: Icon(Icons.delete_outline, color: Colors.grey[400]),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: () {
-                _showItemRemoveConfirmDialog(context, cartProvider, item);
-              },
+        PressableScale(
+          onTap: () => cart.toggleSeller(sellerName, !allSelected),
+          child: Text(
+            'CHỌN TẤT CẢ',
+            style: AppTypography.caption.copyWith(
+              fontSize: 10,
+              letterSpacing: 1,
+              color: AppColors.textSecondary,
             ),
-            const SizedBox(height: 24),
-            // Thành tiền tạm tính sản phẩm
-            Text(
-              '₫${NumberFormat("#,###").format(subtotal)}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            Text(
-              'Tiền hàng',
-              style: TextStyle(fontSize: 10, color: Colors.grey[500]),
-            ),
-          ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildCheckoutBar(
-    BuildContext context,
-    CartProvider cartProvider,
-    ThemeData theme,
-  ) {
+  Widget _suggestionCard() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg + 1),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: Colors.grey[200]!)),
+        color: AppColors.primary05,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        border: Border.all(color: AppColors.primary20),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -16,
+            top: -16,
+            child: Icon(
+              Icons.auto_awesome,
+              size: 72,
+              color: AppColors.primary.withValues(alpha: 0.12),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'GỢI Ý',
+                style: AppTypography.caption.copyWith(
+                  fontSize: 10,
+                  letterSpacing: 2,
+                  color: const Color(0xFF005143),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(
+                  style: AppTypography.body.copyWith(
+                    fontSize: 14,
+                    height: 22.75 / 14,
+                    color: AppColors.textPrimary,
+                  ),
+                  children: const [
+                    TextSpan(text: 'Bạn có muốn thêm '),
+                    TextSpan(
+                      text: 'Cá Tầm Sapa',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text:
+                          '? Loại này đang có giá tốt nhất trong phiên giao dịch hiện tại.',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              PressableScale(
+                onTap: () => context.go(AppRoutes.market),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Xem chi tiết',
+                      style: AppTypography.chip.copyWith(
+                        fontSize: 12,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right,
+                        size: 14, color: AppColors.primary),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footerBar(CartProvider cart) {
+    final selected = cart.selectedItemCount;
+    final sellerSplits = _selectedSellerCount(cart);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md + 1,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.card,
+        border: Border(top: BorderSide(color: AppColors.borderFaint)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -4),
+            color: Color(0x0A000000),
+            blurRadius: 30,
+            offset: Offset(0, -8),
           ),
         ],
       ),
       child: SafeArea(
-        child: Row(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            Row(
               children: [
-                Text(
-                  'Đã chọn ${cartProvider.selectedItemCount} sản phẩm',
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                CartCheckbox(
+                  checked: cart.isAllSelected,
+                  onChanged: (v) => cart.toggleAll(v),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(width: 7),
                 Text(
-                  'Tổng thanh toán:',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                  'Tất cả',
+                  style: AppTypography.body.copyWith(fontSize: 14),
                 ),
-                Text(
-                  '₫${NumberFormat("#,###").format(cartProvider.totalAmount)}',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red[700],
-                  ),
+                const Spacer(),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'TỔNG CỘNG',
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 1,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      _money(cart.selectTotalPrice),
+                      style: AppTypography.heading.copyWith(
+                        fontSize: 20,
+                        height: 28 / 20,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(width: 24),
-            Expanded(
-              child: FilledButton(
-                onPressed: cartProvider.selectedItemCount == 0
-                    ? null
-                    : () => _triggerCheckoutFlow(context, cartProvider),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: const Text(
-                  'Thanh toán',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: selected == 0
+                  ? 'Chọn sản phẩm để thanh toán'
+                  : 'Tiến hành thanh toán ($selected sản phẩm)',
+              icon: Icons.chevron_right,
+              onPressed: selected == 0
+                  ? null
+                  : () => context.push(AppRoutes.checkout),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              sellerSplits <= 1
+                  ? 'Đơn hàng sẽ được xử lý theo người bán đã chọn'
+                  : 'Đơn hàng sẽ được tách thành $sellerSplits đơn riêng theo từng người bán',
+              textAlign: TextAlign.center,
+              style: AppTypography.caption.copyWith(
+                fontSize: 10,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -364,141 +391,64 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  void _triggerCheckoutFlow(BuildContext context, CartProvider cartProvider) {
-    final userAddress = context.read<AuthProvider>().currentUser?.address ?? '';
-    final formKey = GlobalKey<FormState>();
-    final addressController = TextEditingController(text: userAddress);
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          title: const Text('Thông tin nhận hàng'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Vui lòng kiểm tra địa chỉ nhận hàng để hoàn tất đơn đặt hàng:',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: addressController,
-                  decoration: const InputDecoration(
-                    labelText: 'Địa chỉ chi tiết (Trại nuôi/Kho)',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Vui lòng nhập địa chỉ giao hàng';
-                    }
-                    return null;
-                  },
-                ),
-              ],
+  Widget _emptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: const BoxDecoration(
+                color: AppColors.primary10,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.shopping_cart_outlined,
+                size: 56,
+                color: AppColors.primary,
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('Hủy'),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Giỏ hàng đang trống',
+              style: AppTypography.heading.copyWith(fontSize: 20),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final deliveryAddress = addressController.text.trim();
-                Navigator.pop(dialogCtx);
-
-                setState(() => _isCheckingOut = true);
-                try {
-                  final orderProvider = context.read<OrderProvider>();
-                  final resultOrders = await orderProvider.checkoutCart(
-                    selectedItems: cartProvider.selectedItems,
-                    shippingAddress: deliveryAddress,
-                  );
-
-                  await cartProvider.clearSelected();
-
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Thanh toán thành công ${resultOrders.length} đơn hàng!'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const OrderHistoryScreen(),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Thanh toán thất bại: $e'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                } finally {
-                  if (mounted) {
-                    setState(() => _isCheckingOut = false);
-                  }
-                }
-              },
-              child: const Text('Xác nhận đặt hàng'),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Khám phá Chợ và thêm sản phẩm AVAILABLE để bắt đầu đặt hàng.',
+              textAlign: TextAlign.center,
+              style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            AppButton(
+              label: 'Đến Chợ',
+              onPressed: () => context.go(AppRoutes.market),
             ),
           ],
-        );
-      },
-    );
-  }
-
-  void _showDeleteConfirmDialog(BuildContext context, CartProvider cartProvider) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xóa sạch giỏ hàng?'),
-        content: const Text('Bạn có chắc chắn muốn xóa toàn bộ sản phẩm khỏi giỏ hàng không?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              cartProvider.clearCart();
-              Navigator.pop(ctx);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Xóa tất cả'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  void _showItemRemoveConfirmDialog(
-    BuildContext context,
-    CartProvider cartProvider,
-    CartItemModel item,
-  ) {
+  void _confirmRemove(CartProvider cart, CartItemModel item) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Xóa sản phẩm?'),
-        content: Text('Bạn có muốn xóa "${item.listing.title}" khỏi giỏ hàng?'),
+        content: Text('Xóa "${item.listing.title}" khỏi giỏ hàng?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
           FilledButton(
             onPressed: () {
-              cartProvider.removeFromCart(item.listing.id);
+              cart.removeFromCart(item.listing.id);
               Navigator.pop(ctx);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Xóa'),
           ),
         ],

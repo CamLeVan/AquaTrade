@@ -21,9 +21,22 @@ class CartProvider with ChangeNotifier {
 
   List<CartItemModel> get selectedItems => _items.where((e) => e.isSelected).toList();
 
-  int get selectTotalPrice => _items.where((e) => e.isSelected).fold<double>(0.0, (sum, item) => sum + (item.listing.pricePerFish * item.quantity)).toInt();
+  /// Tiền hàng đã chọn (không cộng phí ship / VAT ảo).
+  int get selectTotalPrice => _items
+      .where((e) => e.isSelected)
+      .fold<double>(
+        0.0,
+        (sum, item) => sum + (item.listing.pricePerFish * item.quantity),
+      )
+      .toInt();
+
+  /// Phí ship ước tính — chỉ dùng ở màn checkout confirm, không cộng vào footer giỏ.
   int get totalShipFee => selectedItemCount > 0 ? 50000 : 0;
-  int get grandTotal => totalAmount.toInt();
+
+  /// Tổng hiển thị ở footer Giỏ = tiền hàng đã chọn (khớp Figma TỔNG CỘNG).
+  int get grandTotal => selectTotalPrice;
+
+  double get totalAmount => selectTotalPrice.toDouble();
 
   Future<void> clearSelected() async {
     _items.removeWhere((e) => e.isSelected);
@@ -31,7 +44,26 @@ class CartProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  bool get isAllSelected => _items.isNotEmpty && _items.every((e) => e.isSelected);
+  bool get isAllSelected =>
+      _items.isNotEmpty && _items.every((e) => e.isSelected);
+
+  bool isSellerAllSelected(String sellerName) {
+    final group = itemsBySeller[sellerName] ?? const [];
+    return group.isNotEmpty && group.every((e) => e.isSelected);
+  }
+
+  Future<void> toggleSeller(String sellerName, bool selected) async {
+    for (final item in _items) {
+      final name = item.listing.sellerName.isNotEmpty
+          ? item.listing.sellerName
+          : 'Người bán';
+      if (name == sellerName) {
+        item.isSelected = selected;
+      }
+    }
+    await _repo.saveCartItems(_items);
+    notifyListeners();
+  }
 
   Future<void> loadCart() async {
     _isLoading = true;
@@ -39,6 +71,11 @@ class CartProvider with ChangeNotifier {
     try {
       _items = await _repo.getCartItems();
       bool needSave = false;
+      // Gỡ item demo cũ (id mock_*) — tránh lỗi Invalid UUID lúc checkout.
+      final before = _items.length;
+      _items.removeWhere((e) => e.listing.isDemoListing);
+      if (_items.length != before) needSave = true;
+
       for (var item in _items) {
         if (item.quantity < 1) {
           item.quantity = 1;
@@ -56,7 +93,12 @@ class CartProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addToCart(ListingModel listing, int quantity) async {
+  /// Trả về `false` nếu listing demo / không checkout được với BE.
+  Future<bool> addToCart(ListingModel listing, int quantity) async {
+    if (listing.isDemoListing) {
+      return false;
+    }
+
     final maxAvailable = listing.availableQuantity > 0 
         ? listing.availableQuantity 
         : (listing.estimatedQuantity > 0 ? listing.estimatedQuantity : 999999);
@@ -73,6 +115,7 @@ class CartProvider with ChangeNotifier {
     }
     await _repo.saveCartItems(_items);
     notifyListeners();
+    return true;
   }
 
   Future<void> removeFromCart(String listingId) async {
@@ -113,25 +156,13 @@ class CartProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  double get totalAmount {
-    if (selectedItemCount == 0) return 0.0;
-    double itemsSubtotal = 0.0;
-    for (var item in _items) {
-      if (item.isSelected) {
-        itemsSubtotal += item.listing.pricePerFish * item.quantity;
-      }
-    }
-    return itemsSubtotal + totalShipFee + 25000.0;
-  }
-
   Map<String, List<CartItemModel>> get itemsBySeller {
     final Map<String, List<CartItemModel>> groups = {};
     for (var item in _items) {
-      final seller = item.listing.sellerName;
-      if (!groups.containsKey(seller)) {
-        groups[seller] = [];
-      }
-      groups[seller]!.add(item);
+      final seller = item.listing.sellerName.isNotEmpty
+          ? item.listing.sellerName
+          : 'Người bán';
+      groups.putIfAbsent(seller, () => []).add(item);
     }
     return groups;
   }

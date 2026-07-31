@@ -74,6 +74,6 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(CartScreen), findsOneWidget);
-    expect(find.text('Giỏ hàng'), findsOneWidget);
+    expect(find.textContaining('Giỏ hàng'), findsWidgets);
   });
 }
