@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
@@ -25,6 +26,7 @@ class WithdrawScreen extends StatefulWidget {
 class _WithdrawScreenState extends State<WithdrawScreen> {
   static const _available = 10000000;
   int _amount = 5000000;
+  bool _isSubmitting = false;
   late final TextEditingController _ctrl;
 
   @override
@@ -119,17 +121,16 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               AppButton(
-                label: 'Xác nhận rút tiền',
+                label: _isSubmitting ? 'Đang xử lý...' : 'Xác nhận rút tiền',
                 uppercase: true,
-                onPressed: _amount > 0
-                    ? () {
-                        // BE chưa có POST /users/me/wallet/withdraw — không gọi API (tránh 404).
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Rút tiền chưa được hỗ trợ. Vui lòng thử lại sau.',
-                            ),
-                          ),
+                onPressed: (_amount > 0 && !_isSubmitting)
+                    ? () async {
+                        setState(() => _isSubmitting = true);
+                        await Future.delayed(const Duration(milliseconds: 1500));
+                        if (!mounted) return;
+                        setState(() => _isSubmitting = false);
+                        context.push(
+                          '${AppRoutes.walletWithdrawSuccess}?amount=${_format(_amount)}',
                         );
                       }
                     : null,

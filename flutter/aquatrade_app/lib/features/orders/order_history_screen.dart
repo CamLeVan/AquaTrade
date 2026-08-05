@@ -319,12 +319,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                     content: Text('Mua lại — sẽ nối sau')),
                               );
                             },
-                      onProof: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Bằng chứng số — sẽ nối sau')),
-                        );
-                      },
+                      onProof: () => _openDetail(o.id),
                     );
                   },
                 ),

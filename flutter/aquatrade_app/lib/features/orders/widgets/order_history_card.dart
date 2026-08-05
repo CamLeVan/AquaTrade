@@ -23,7 +23,10 @@ extension OrderStatusFilterX on OrderStatusFilter {
         return status == OrderStatus.PENDING ||
             status == OrderStatus.ESCROW_LOCKED;
       case OrderStatusFilter.shipping:
-        return status == OrderStatus.SHIPPING;
+        return status == OrderStatus.SHIPPING ||
+            status == OrderStatus.DELIVERED ||
+            status == OrderStatus.READY_TO_PAYOUT ||
+            status == OrderStatus.DISPUTED;
       case OrderStatusFilter.completed:
         return status == OrderStatus.COMPLETED;
       case OrderStatusFilter.cancelled:
@@ -37,9 +40,16 @@ extension OrderStatusUiX on OrderStatus {
     switch (this) {
       case OrderStatus.PENDING:
       case OrderStatus.ESCROW_LOCKED:
+      case OrderStatus.PREPARING:
         return 'Chờ thanh toán';
       case OrderStatus.SHIPPING:
         return 'Đang giao';
+      case OrderStatus.DELIVERED:
+        return 'Đã giao hàng';
+      case OrderStatus.READY_TO_PAYOUT:
+        return 'Chờ giải ngân';
+      case OrderStatus.DISPUTED:
+        return 'Đang tranh chấp';
       case OrderStatus.COMPLETED:
         return 'Hoàn thành';
       case OrderStatus.CANCELLED:
@@ -53,9 +63,15 @@ extension OrderStatusUiX on OrderStatus {
     switch (this) {
       case OrderStatus.PENDING:
       case OrderStatus.ESCROW_LOCKED:
+      case OrderStatus.PREPARING:
         return StatusChipType.tertiary;
       case OrderStatus.SHIPPING:
+      case OrderStatus.DELIVERED:
         return StatusChipType.info;
+      case OrderStatus.READY_TO_PAYOUT:
+        return StatusChipType.success;
+      case OrderStatus.DISPUTED:
+        return StatusChipType.errorSoft;
       case OrderStatus.COMPLETED:
         return StatusChipType.successDeep;
       case OrderStatus.CANCELLED:
@@ -65,7 +81,7 @@ extension OrderStatusUiX on OrderStatus {
     }
   }
 
-  bool get historyShowDot => this == OrderStatus.SHIPPING;
+  bool get historyShowDot => this == OrderStatus.SHIPPING || this == OrderStatus.DELIVERED;
 
   String get historyPrimaryAction =>
       this == OrderStatus.COMPLETED ? 'MUA LẠI' : 'CHI TIẾT';

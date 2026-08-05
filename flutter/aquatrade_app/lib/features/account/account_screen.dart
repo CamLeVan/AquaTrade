@@ -105,15 +105,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   // Buyer-only: ẩn Rút tiền. Seller: snackbar (BE chưa có withdraw).
                   showWithdraw: auth.isAuthenticated && role.canSell,
                   onDeposit: () => context.push(AppRoutes.walletTopup),
-                  onWithdraw: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Rút tiền chưa được hỗ trợ. Vui lòng thử lại sau.',
-                        ),
-                      ),
-                    );
-                  },
+                  onWithdraw: () => context.push(AppRoutes.walletWithdraw),
                   onTap: () => context.push(AppRoutes.wallet),
                 ),
                 const SizedBox(height: AppSpacing.xl),

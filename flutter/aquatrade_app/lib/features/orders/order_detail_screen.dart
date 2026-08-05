@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -141,6 +142,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         children: [
                           _statusCard(order),
                           const SizedBox(height: AppSpacing.md),
+                          _actionsCard(order),
+                          const SizedBox(height: AppSpacing.md),
                           _infoCard(order),
                           const SizedBox(height: AppSpacing.md),
                           _productCard(order),
@@ -157,6 +160,158 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
     );
   }
+
+  Widget _actionsCard(OrderModel order) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        border: Border.all(color: AppColors.primary20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'THAO TÁC ĐƠN HÀNG',
+            style: AppTypography.chip.copyWith(
+              letterSpacing: 1.0,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Bạn có thể xác nhận nhận đủ cá, sử dụng AI nghiệm thu hoặc báo cáo tranh chấp nếu có sự cố.',
+            style: AppTypography.caption.copyWith(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: 'Xác nhận đã nhận đủ hàng',
+            icon: Icons.check_circle_outline,
+            onPressed: () => _confirmReceiptDialog(order),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            label: 'Nghiệm thu AI (Tùy chọn)',
+            variant: AppButtonVariant.secondary,
+            icon: Icons.videocam_outlined,
+            onPressed: () => context.push(AppRoutes.aiScanOrderPath(order.id)),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          PressableScale(
+            onTap: () => _showDisputeDialog(order),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              alignment: Alignment.center,
+              child: Text(
+                'Gửi khiếu nại / Tranh chấp',
+                style: AppTypography.chip.copyWith(
+                  color: AppColors.error,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmReceiptDialog(OrderModel order) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận nhận đủ hàng'),
+        content: const Text(
+          'Bạn xác nhận cá giống đã giao đủ số lượng và khỏe mạnh? '
+          'Đơn hàng sẽ chuyển sang trạng thái Sẵn sàng Giải ngân.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              context
+                  .read<OrderProvider>()
+                  .updateLocalOrderStatus(order.id, OrderStatus.READY_TO_PAYOUT);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Đã xác nhận nhận đủ hàng! Đơn sẵn sàng giải ngân.'),
+                  backgroundColor: AppColors.primary,
+                ),
+              );
+            },
+            child: const Text('Xác nhận', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDisputeDialog(OrderModel order) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khiếu nại / Báo cáo sự cố'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Nhập lý do khiếu nại (VD: Hao hụt cá vượt mức, cá chết khi giao...):',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Mô tả chi tiết sự cố...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () {
+              final reason = controller.text.trim();
+              Navigator.of(ctx).pop();
+              context
+                  .read<OrderProvider>()
+                  .updateLocalOrderStatus(order.id, OrderStatus.DISPUTED);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    reason.isNotEmpty
+                        ? 'Đã gửi khiếu nại: "$reason". Admin sẽ tiến hành phán xử.'
+                        : 'Đã gửi khiếu nại thành công! Admin sẽ tiến hành phán xử.',
+                  ),
+                  backgroundColor: AppColors.error,
+                ),
+              );
+            },
+            child: const Text('Gửi khiếu nại', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   Widget _statusCard(OrderModel order) {
     return Container(

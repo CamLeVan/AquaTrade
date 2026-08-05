@@ -246,4 +246,16 @@ class OrderProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void updateLocalOrderStatus(String orderId, OrderStatus status) {
+    if (_currentOrder != null && _currentOrder!.id == orderId) {
+      _currentOrder = _currentOrder!.copyWith(status: status);
+    }
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index != -1) {
+      _orders[index] = _orders[index].copyWith(status: status);
+    }
+    notifyListeners();
+  }
 }
+

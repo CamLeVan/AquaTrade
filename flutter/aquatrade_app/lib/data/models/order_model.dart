@@ -143,6 +143,67 @@ class OrderModel {
 
   DigitalProofSummary? get digitalProof => proofs.isNotEmpty ? proofs.first : null;
 
+  OrderModel copyWith({
+    String? id,
+    String? listingTitle,
+    String? buyerName,
+    String? buyerId,
+    String? sellerName,
+    String? sellerId,
+    double? unitPriceAtPurchase,
+    int? finalQuantity,
+    double? totalPrice,
+    String? shippingAddress,
+    OrderStatus? status,
+    DateTime? createdAt,
+    List<DigitalProofSummary>? proofs,
+    int? aiExpectedQuantity,
+    int? aiTolerancePercent,
+    int? sellerAiTotalCount,
+    int? sellerAiSuccessfulBatchCount,
+    int? sellerAiProgressPercent,
+    int? sellerAiDiscrepancyPercent,
+    String? sellerAiVerificationStatus,
+    int? buyerAiTotalCount,
+    int? buyerAiSuccessfulBatchCount,
+    int? buyerAiProgressPercent,
+    int? buyerAiDiscrepancyPercent,
+    String? buyerAiVerificationStatus,
+    String? disputeReason,
+    String? sellerResponse,
+  }) {
+    return OrderModel(
+      id: id ?? this.id,
+      listingTitle: listingTitle ?? this.listingTitle,
+      buyerName: buyerName ?? this.buyerName,
+      buyerId: buyerId ?? this.buyerId,
+      sellerName: sellerName ?? this.sellerName,
+      sellerId: sellerId ?? this.sellerId,
+      unitPriceAtPurchase: unitPriceAtPurchase ?? this.unitPriceAtPurchase,
+      finalQuantity: finalQuantity ?? this.finalQuantity,
+      totalPrice: totalPrice ?? this.totalPrice,
+      shippingAddress: shippingAddress ?? this.shippingAddress,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      proofs: proofs ?? this.proofs,
+      aiExpectedQuantity: aiExpectedQuantity ?? this.aiExpectedQuantity,
+      aiTolerancePercent: aiTolerancePercent ?? this.aiTolerancePercent,
+      sellerAiTotalCount: sellerAiTotalCount ?? this.sellerAiTotalCount,
+      sellerAiSuccessfulBatchCount: sellerAiSuccessfulBatchCount ?? this.sellerAiSuccessfulBatchCount,
+      sellerAiProgressPercent: sellerAiProgressPercent ?? this.sellerAiProgressPercent,
+      sellerAiDiscrepancyPercent: sellerAiDiscrepancyPercent ?? this.sellerAiDiscrepancyPercent,
+      sellerAiVerificationStatus: sellerAiVerificationStatus ?? this.sellerAiVerificationStatus,
+      buyerAiTotalCount: buyerAiTotalCount ?? this.buyerAiTotalCount,
+      buyerAiSuccessfulBatchCount: buyerAiSuccessfulBatchCount ?? this.buyerAiSuccessfulBatchCount,
+      buyerAiProgressPercent: buyerAiProgressPercent ?? this.buyerAiProgressPercent,
+      buyerAiDiscrepancyPercent: buyerAiDiscrepancyPercent ?? this.buyerAiDiscrepancyPercent,
+      buyerAiVerificationStatus: buyerAiVerificationStatus ?? this.buyerAiVerificationStatus,
+      disputeReason: disputeReason ?? this.disputeReason,
+      sellerResponse: sellerResponse ?? this.sellerResponse,
+    );
+  }
+
+
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     return OrderModel(
       id: json['id'] ?? '',
