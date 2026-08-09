@@ -5,8 +5,10 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
 import 'package:aquatrade_app/features/checkout/checkout_confirm_screen.dart';
+import 'package:aquatrade_app/providers/auth_provider.dart';
 import 'package:aquatrade_app/providers/cart_provider.dart';
 import 'package:aquatrade_app/providers/order_provider.dart';
+import 'package:aquatrade_app/data/repositories/auth_repository.dart';
 import 'package:aquatrade_app/data/repositories/cart_repository.dart';
 import 'package:aquatrade_app/data/repositories/order_repository.dart';
 import 'package:aquatrade_app/data/services/remote/api_service.dart';
@@ -58,6 +60,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository(mockApi))),
           ChangeNotifierProvider(create: (_) => CartProvider(cartRepo)),
           ChangeNotifierProvider(create: (_) => OrderProvider(orderRepo)),
         ],

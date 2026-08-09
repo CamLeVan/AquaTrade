@@ -31,6 +31,7 @@ class ListingProvider with ChangeNotifier {
         province: province,
         species: species,
       );
+      _listings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _state = ListingState.success;
     } catch (e) {
       _state = ListingState.error;
@@ -121,6 +122,7 @@ class ListingProvider with ChangeNotifier {
   Future<void> fetchSellerListings({String? sellerId}) async {
     try {
       _sellerListings = await _repository.getSellerListings(sellerId: sellerId);
+      _sellerListings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();

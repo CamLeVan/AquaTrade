@@ -27,9 +27,13 @@ public class WalletDto {
 
     @Data
     @Builder
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
     public static class TransactionDto {
         private String id;
         private String orderId;
+        private String userName;
+        private String userEmail;
         private BigDecimal amount;
         private BigDecimal postBalance;
         private TransactionType type;

@@ -26,6 +26,7 @@ public class OrderController {
     private JdbcTemplate jdbcTemplate;
 
     @GetMapping("/fix-db")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> fixDb() {
         try {
             jdbcTemplate.execute("ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check");

@@ -16,8 +16,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger("HeadlessRunner")
 
-def run_counting(video_path: str, order_id: str):
-    logger.info(f"Starting headless fish counter for order {order_id} on video: {video_path}")
+def run_counting(video_path: str, order_id: str, proof_id: str = None):
+    suffix = f"_{proof_id}" if proof_id else ""
+    logger.info(f"Starting headless fish counter for order {order_id} proof {proof_id} on video: {video_path}")
     
     # Determine model path
     model_path = os.path.join(current_dir, "models", "best.pt")
@@ -30,7 +31,7 @@ def run_counting(video_path: str, order_id: str):
     fish_counter.set_counting_method("statistical")
     
     # Start counting
-    started = fish_counter.start_counting(video_path=video_path, order_id=order_id)
+    started = fish_counter.start_counting(video_path=video_path, order_id=order_id, proof_id=proof_id)
     if not started:
         logger.error("Failed to start fish counter.")
         return None
@@ -41,9 +42,9 @@ def run_counting(video_path: str, order_id: str):
         # Loop over frames
         while fish_counter.is_counting:
             # Check for close flag (allows external interruption)
-            flag_path = os.path.join(current_dir, "data", "outputs", f"close_{order_id}.flag")
+            flag_path = os.path.join(current_dir, "data", "outputs", f"close_{order_id}{suffix}.flag")
             if os.path.exists(flag_path):
-                logger.info(f"Interruption flag detected for order {order_id}. Stopping.")
+                logger.info(f"Interruption flag detected for order {order_id} proof {proof_id}. Stopping.")
                 try:
                     os.remove(flag_path)
                 except:
@@ -77,7 +78,7 @@ def run_counting(video_path: str, order_id: str):
     result = fish_counter.save_result(duration)
     if result:
         # Write order specific result file to avoid overwrite in multi-tenant runs
-        order_result_path = os.path.join(current_dir, "data", "outputs", f"result_{order_id}.json")
+        order_result_path = os.path.join(current_dir, "data", "outputs", f"result_{order_id}{suffix}.json")
         try:
             with open(order_result_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f)
@@ -90,7 +91,8 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('--order_id', type=str, required=True)
+    parser.add_argument('--proof_id', type=str, default=None)
     parser.add_argument('--video_path', type=str, required=True)
     args = parser.parse_args()
     
-    run_counting(args.video_path, args.order_id)
+    run_counting(args.video_path, args.order_id, args.proof_id)

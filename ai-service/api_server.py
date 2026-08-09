@@ -208,9 +208,10 @@ def fail_job(job: AiJobRequest, error_message: str, notify_backend: bool = False
     except Exception as callback_err:
         logger.error(f"Failed to notify backend about AI job failure: {callback_err}")
 
-def download_video_to_local(video_url: str, order_id: str) -> str:
+def download_video_to_local(video_url: str, order_id: str, proof_id: str = None) -> str:
     os.makedirs(INPUTS_DIR, exist_ok=True)
-    target_path = os.path.join(INPUTS_DIR, f"order_{order_id}{video_extension_from_url(video_url)}")
+    suffix = f"_{proof_id}" if proof_id else ""
+    target_path = os.path.join(INPUTS_DIR, f"order_{order_id}{suffix}{video_extension_from_url(video_url)}")
     temp_path = f"{target_path}.download"
 
     try:
@@ -231,7 +232,7 @@ def download_video_to_local(video_url: str, order_id: str) -> str:
             raise ValueError("Downloaded video is empty")
 
         os.replace(temp_path, target_path)
-        logger.info(f"Downloaded video for order {order_id}: {target_path}")
+        logger.info(f"Downloaded video for order {order_id} proof {proof_id}: {target_path}")
         return target_path
     except Exception:
         if os.path.exists(temp_path):
@@ -280,14 +281,14 @@ async def start_ai_job(job: AiJobRequest):
         "callbackUrl": job.callbackUrl
     }
     
-    config_path = os.path.join(OUTPUTS_DIR, f"job_{job.orderId}.json")
+    config_path = os.path.join(OUTPUTS_DIR, f"job_{job.orderId}_{job.proofId}.json")
     with open(config_path, 'w', encoding='utf-8') as f:
         json.dump(job_config, f)
         
     # 2. Prepare input video. Cloudinary URLs are downloaded before OpenCV processes them.
     try:
         if is_http_url(job.videoUrl):
-            video_to_use = download_video_to_local(job.videoUrl, job.orderId)
+            video_to_use = download_video_to_local(job.videoUrl, job.orderId, job.proofId)
         elif job.videoUrl and os.path.exists(job.videoUrl):
             video_to_use = job.videoUrl
         else:
@@ -303,21 +304,32 @@ async def start_ai_job(job: AiJobRequest):
             "message": error_message
         }
         
-    # 3. Queue the job in Celery for headless background processing
+    # 3. Queue the job in Celery or run in background Thread (Demo Fallback)
+    celery_queued = False
     try:
-        from tasks import count_fish_task
-        task = count_fish_task.delay(video_to_use, job.orderId)
-        logger.info(f"Queued Celery task: id={task.id} for order={job.orderId}")
+        from celery_app import celery_app
+        inspect = celery_app.control.inspect(timeout=1.0)
+        active_workers = inspect.ping() if inspect else None
+        if active_workers:
+            from tasks import count_fish_task
+            task = count_fish_task.delay(video_to_use, job.orderId)
+            logger.info(f"Queued Celery task: id={task.id} for order={job.orderId}")
+            celery_queued = True
+        else:
+            logger.warning("No active Celery workers detected. Using direct Background Thread for Demo!")
     except Exception as e:
-        error_message = f"Cannot queue Celery AI task: {e}"
-        fail_job(job, error_message)
-        return {
-            "status": "failed",
-            "job_id": job.proofId,
-            "order_id": job.orderId,
-            "ticketId": f"TICK-{job.proofId[:8].upper()}",
-            "message": error_message
-        }
+        logger.warning(f"Celery worker check bypassed ({e}). Falling back to Direct Background Thread.")
+
+    if not celery_queued:
+        import threading
+        from headless_runner import run_counting
+        thread = threading.Thread(
+            target=run_counting,
+            args=(video_to_use, job.orderId, job.proofId),
+            daemon=True
+        )
+        thread.start()
+        logger.info(f"Started direct background thread for order={job.orderId} proof={job.proofId}")
         
     # Tạo ticketId tương thích với mong đợi của Spring Boot Backend
     ticket_id = f"TICK-{job.proofId[:8].upper()}"

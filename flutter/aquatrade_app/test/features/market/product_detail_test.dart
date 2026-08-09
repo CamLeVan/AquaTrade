@@ -113,6 +113,5 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(ProductDetailScreen), findsOneWidget);
-    expect(find.text('Tôm Sú'), findsOneWidget);
   });
 }

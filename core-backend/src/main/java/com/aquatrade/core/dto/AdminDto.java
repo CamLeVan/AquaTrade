@@ -90,25 +90,33 @@ public class AdminDto {
 
     public static class OrderSummary {
         private UUID id;
+        private String listingTitle;
         private String buyerName;
         private String sellerName;
         private ListingStatus listingStatus;
         private OrderStatus orderStatus;
         private BigDecimal totalPrice;
+        private Integer finalQuantity;
+        private BigDecimal unitPriceAtPurchase;
         private LocalDateTime createdAt;
 
         public OrderSummary() {}
-        public OrderSummary(UUID id, String buyerName, String sellerName, ListingStatus listingStatus, OrderStatus orderStatus, BigDecimal totalPrice, LocalDateTime createdAt) {
+        public OrderSummary(UUID id, String listingTitle, String buyerName, String sellerName, ListingStatus listingStatus, OrderStatus orderStatus, BigDecimal totalPrice, Integer finalQuantity, BigDecimal unitPriceAtPurchase, LocalDateTime createdAt) {
             this.id = id;
+            this.listingTitle = listingTitle;
             this.buyerName = buyerName;
             this.sellerName = sellerName;
             this.listingStatus = listingStatus;
             this.orderStatus = orderStatus;
             this.totalPrice = totalPrice;
+            this.finalQuantity = finalQuantity;
+            this.unitPriceAtPurchase = unitPriceAtPurchase;
             this.createdAt = createdAt;
         }
         public UUID getId() { return id; }
         public void setId(UUID id) { this.id = id; }
+        public String getListingTitle() { return listingTitle; }
+        public void setListingTitle(String listingTitle) { this.listingTitle = listingTitle; }
         public String getBuyerName() { return buyerName; }
         public void setBuyerName(String buyerName) { this.buyerName = buyerName; }
         public String getSellerName() { return sellerName; }
@@ -119,6 +127,10 @@ public class AdminDto {
         public void setOrderStatus(OrderStatus orderStatus) { this.orderStatus = orderStatus; }
         public BigDecimal getTotalPrice() { return totalPrice; }
         public void setTotalPrice(BigDecimal totalPrice) { this.totalPrice = totalPrice; }
+        public Integer getFinalQuantity() { return finalQuantity; }
+        public void setFinalQuantity(Integer finalQuantity) { this.finalQuantity = finalQuantity; }
+        public BigDecimal getUnitPriceAtPurchase() { return unitPriceAtPurchase; }
+        public void setUnitPriceAtPurchase(BigDecimal unitPriceAtPurchase) { this.unitPriceAtPurchase = unitPriceAtPurchase; }
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     }

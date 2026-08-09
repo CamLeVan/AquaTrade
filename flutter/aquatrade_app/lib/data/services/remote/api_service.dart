@@ -276,8 +276,12 @@ class ApiService {
     return _requestWithRetry(() => _dio.post<dynamic>(path, data: data));
   }
 
-  Future<Response<dynamic>> put(String path, {dynamic data}) async {
-    return _requestWithRetry(() => _dio.put<dynamic>(path, data: data));
+  Future<Response<dynamic>> put(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    return _requestWithRetry(() => _dio.put<dynamic>(path, data: data, queryParameters: queryParameters));
   }
 
   Future<Response<dynamic>> delete(String path) async {

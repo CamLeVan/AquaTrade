@@ -67,8 +67,8 @@ public class ListingServiceImpl implements ListingService {
                 .availableQuantity(request.getEstimatedQuantity())
                 .thumbnailUrl(request.getThumbnailUrl())
                 .description(request.getDescription())
-                // DEMO/test: đăng tin lên Chợ ngay — bỏ PENDING_REVIEW. Đổi lại khi chốt duyệt.
-                .status(ListingStatus.AVAILABLE)
+                // Quy trình chuẩn: Tin đăng mới ở trạng thái PENDING_REVIEW — chờ Admin duyệt mới hiển thị lên Chợ.
+                .status(ListingStatus.PENDING_REVIEW)
                 .seller(seller)
                 .build();
 

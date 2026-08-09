@@ -121,7 +121,7 @@ class _TopupScreenState extends State<TopupScreen> {
         '${AppRoutes.walletTopupSuccess}'
         '?amount=${Uri.encodeComponent(_format(_amount))}'
         '&method=${Uri.encodeComponent(_methodLabel)}'
-        '&pending=0',
+        '&pending=1',
       );
     } catch (e) {
       if (!mounted) return;

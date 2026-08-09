@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_smart_image.dart';
 import '../../../widgets/status_chip.dart';
 
 /// Thẻ sản phẩm đã đăng (có nút Sửa/Xóa) trên tab "Sản phẩm" của gian hàng.
@@ -15,6 +16,7 @@ class ManagedProductCard extends StatelessWidget {
     required this.statusLabel,
     this.outOfStock = false,
     this.assetPath,
+    this.imageUrl,
     this.onEdit,
     this.onDelete,
   });
@@ -25,6 +27,7 @@ class ManagedProductCard extends StatelessWidget {
   final String statusLabel;
   final bool outOfStock;
   final String? assetPath;
+  final String? imageUrl;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -53,9 +56,13 @@ class ManagedProductCard extends StatelessWidget {
                   color: AppColors.imagePlaceholder,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 ),
-                child: assetPath != null
-                    ? Image.asset(assetPath!, fit: BoxFit.cover)
-                    : const Icon(Icons.set_meal, color: AppColors.primary30),
+                child: AppSmartImage(
+                  imageUrl: imageUrl,
+                  assetPath: assetPath,
+                  width: 80,
+                  height: 80,
+                  fit: BoxFit.cover,
+                ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(

@@ -90,26 +90,23 @@ public class WalletServiceImpl implements WalletService {
                 User user = userRepository.findById(userId)
                                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy user"));
 
-        if (request.getAmount() == null || request.getAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Số tiền nạp phải lớn hơn 0");
+                if (request.getAmount() == null || request.getAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                        throw new IllegalArgumentException("Số tiền nạp phải lớn hơn 0");
+                }
+
+                // [PHƯƠNG ÁN 1] Tạo yêu cầu nạp ở trạng thái PENDING — chờ Admin duyệt tiền thực tế
+                Transaction tx = Transaction.builder()
+                                .user(user)
+                                .amount(request.getAmount())
+                                .postBalance(user.getWalletBalance())
+                                .type(com.aquatrade.core.domain.enums.TransactionType.TOP_UP)
+                                .paymentMethod(request.getPaymentMethod())
+                                .status(com.aquatrade.core.domain.enums.TransactionStatus.PENDING)
+                                .note("Yêu cầu nạp tiền vào ví (Chờ Admin duyệt) — " + (request.getPaymentMethod() != null ? request.getPaymentMethod() : "BANK_TRANSFER"))
+                                .build();
+                transactionRepository.save(tx);
+                log.info("Khởi tạo yêu cầu nạp tiền {} từ user {} số tiền {}", tx.getId(), user.getEmail(), request.getAmount());
         }
-
-        // DEMO/test: cộng ví ngay — bỏ bước Admin duyệt. Đổi lại PENDING + approveDeposit khi production.
-        java.math.BigDecimal newBalance = user.getWalletBalance().add(request.getAmount());
-        user.setWalletBalance(newBalance);
-        userRepository.save(user);
-
-        Transaction tx = Transaction.builder()
-                        .user(user)
-                        .amount(request.getAmount())
-                        .postBalance(newBalance)
-                        .type(com.aquatrade.core.domain.enums.TransactionType.TOP_UP)
-                        .paymentMethod(request.getPaymentMethod())
-                        .status(com.aquatrade.core.domain.enums.TransactionStatus.SUCCESS)
-                        .note("Nạp tiền vào ví thành công (auto) — " + request.getPaymentMethod())
-                        .build();
-        transactionRepository.save(tx);
-    }
 
         @Override
         public java.util.List<WalletDto.TransactionDto> getAllPendingDeposits() {
@@ -118,7 +115,10 @@ public class WalletServiceImpl implements WalletService {
                                                 && tx.getStatus() == com.aquatrade.core.domain.enums.TransactionStatus.PENDING)
                                 .map(tx -> WalletDto.TransactionDto.builder()
                                                 .id(tx.getId().toString())
+                                                .userName(tx.getUser() != null ? tx.getUser().getFullName() : "")
+                                                .userEmail(tx.getUser() != null ? tx.getUser().getEmail() : "")
                                                 .amount(tx.getAmount())
+                                                .postBalance(tx.getPostBalance())
                                                 .type(tx.getType())
                                                 .status(tx.getStatus())
                                                 .note(tx.getNote())
@@ -147,6 +147,7 @@ public class WalletServiceImpl implements WalletService {
                 tx.setPostBalance(newBalance);
                 tx.setNote("Nạp tiền vào ví thành công - Phương thức: " + tx.getPaymentMethod());
                 transactionRepository.save(tx);
+                log.info("Admin đã duyệt nạp tiền {} cho user {}, số dư mới: {}", tx.getId(), user.getEmail(), newBalance);
         }
 
         @Override
@@ -160,6 +161,8 @@ public class WalletServiceImpl implements WalletService {
                 }
 
                 tx.setStatus(com.aquatrade.core.domain.enums.TransactionStatus.FAILED);
+                tx.setNote("Yêu cầu nạp tiền bị Admin từ chối");
                 transactionRepository.save(tx);
+                log.info("Admin đã từ chối lệnh nạp tiền {} của user {}", tx.getId(), tx.getUser().getEmail());
         }
 }

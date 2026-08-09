@@ -217,7 +217,7 @@ class OrderModel {
       totalPrice: (json['totalPrice'] as num?)?.toDouble() ?? 0.0,
       shippingAddress: json['shippingAddress'] ?? '',
       status: OrderStatus.values.firstWhere(
-        (e) => e.name == json['status'],
+        (e) => e.name == (json['status'] ?? json['orderStatus']),
         orElse: () => OrderStatus.PENDING,
       ),
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),

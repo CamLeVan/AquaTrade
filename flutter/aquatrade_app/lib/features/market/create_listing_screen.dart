@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,9 @@ import '../../widgets/auth_gate_view.dart';
 import '../auth/auth_navigation.dart';
 import '../../core/router/app_routes.dart';
 
+import '../../core/constants/vietnam_provinces.dart';
+import '../../widgets/location_map_picker_modal.dart';
+
 /// Form đăng sản phẩm — field khớp BE `ListingDto.CreateListingRequest`
 /// và mock web `AquaFront/.../Postings.jsx`.
 class CreateListingScreen extends StatefulWidget {
@@ -29,10 +33,12 @@ class CreateListingScreen extends StatefulWidget {
 }
 
 class _CreateListingScreenState extends State<CreateListingScreen> {
+  String _selectedProvince = 'Đà Nẵng';
+  String _mapLocationDetail = '';
+
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _species = TextEditingController();
-  final _province = TextEditingController();
   final _qty = TextEditingController();
   final _sizeMin = TextEditingController();
   final _sizeMax = TextEditingController();
@@ -55,7 +61,6 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   void dispose() {
     _title.dispose();
     _species.dispose();
-    _province.dispose();
     _qty.dispose();
     _sizeMin.dispose();
     _sizeMax.dispose();
@@ -64,7 +69,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   }
 
   Future<void> _pickImage() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 70,
+    );
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
@@ -75,19 +85,25 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
+      String thumbnailUrl = '';
+      if (_imageBytes != null && _imageBytes!.isNotEmpty) {
+        thumbnailUrl = 'data:image/png;base64,${base64Encode(_imageBytes!)}';
+      }
+
       final listing = ListingModel(
         id: '',
         title: _title.text.trim(),
         species: _species.text.trim(),
         category: _category,
-        province: _province.text.trim().isNotEmpty ? _province.text.trim() : 'Đà Nẵng',
+        province: _selectedProvince,
         sizeMin: double.tryParse(_sizeMin.text) ?? 10.0,
         sizeMax: double.tryParse(_sizeMax.text) ?? 20.0,
         pricePerFish: double.tryParse(_price.text) ?? 5000,
         estimatedQuantity: int.tryParse(_qty.text) ?? 10,
         availableQuantity: int.tryParse(_qty.text) ?? 10,
-        thumbnailUrl: '',
-        status: ListingStatus.AVAILABLE,
+        thumbnailUrl: thumbnailUrl,
+        imageUrls: thumbnailUrl.isNotEmpty ? [thumbnailUrl] : [],
+        status: ListingStatus.PENDING_REVIEW,
         sellerId: '',
         sellerName: '',
         aiVerified: false,
@@ -102,8 +118,10 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Đã đăng tin — hiển thị công khai trên Chợ (chế độ test, bỏ duyệt).',
+            'Đã đăng tin thành công! Tin đăng đang ở trạng thái CHỜ DUYỆT và sẽ hiển thị lên Chợ sau khi được Quản trị viên phê duyệt.',
           ),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 4),
         ),
       );
       if (Navigator.of(context).canPop()) {
@@ -178,12 +196,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                     validator: _required,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Tỉnh thành',
-                    hint: 'Nơi bán',
-                    controller: _province,
-                    validator: _required,
-                  ),
+                  _provinceField(),
                   const SizedBox(height: AppSpacing.md),
                   AppTextField(
                     label: 'Số lượng ước tính (con)',
@@ -405,5 +418,99 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     final n = double.tryParse(v.trim());
     if (n == null || n <= 0) return 'Nhập số > 0';
     return null;
+  }
+
+  Widget _provinceField() {
+    final labelStyle = AppTypography.chip.copyWith(
+      fontSize: 11,
+      letterSpacing: 1.1,
+      color: AppColors.textSecondary,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                'TỈNH THÀNH (CHUẨN)',
+                style: labelStyle,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            GestureDetector(
+              onTap: () async {
+                final result = await LocationMapPickerModal.show(
+                  context,
+                  initialProvince: _selectedProvince,
+                  initialAddress: _mapLocationDetail,
+                );
+                if (result != null && mounted) {
+                  setState(() {
+                    _selectedProvince = result['province'] ?? _selectedProvince;
+                    _mapLocationDetail = result['fullAddress'] ?? '';
+                  });
+                }
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.map_outlined, size: 14, color: AppColors.primary),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Google Maps',
+                    style: AppTypography.chip.copyWith(
+                      fontSize: 11,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: VietnamProvinces.provinces.contains(_selectedProvince)
+                  ? _selectedProvince
+                  : VietnamProvinces.provinces.first,
+              isExpanded: true,
+              style: AppTypography.body.copyWith(
+                fontSize: 16,
+                color: AppColors.textPrimary,
+              ),
+              items: [
+                for (final p in VietnamProvinces.provinces)
+                  DropdownMenuItem(value: p, child: Text(p)),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedProvince = v);
+              },
+            ),
+          ),
+        ),
+        if (_mapLocationDetail.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            '📍 Đã đính kèm GPS: $_mapLocationDetail',
+            style: AppTypography.caption.copyWith(
+              fontSize: 11,
+              color: AppColors.primary,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }

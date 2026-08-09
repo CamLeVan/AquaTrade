@@ -5,8 +5,13 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
 import 'package:aquatrade_app/features/market/create_listing_screen.dart';
+import 'package:aquatrade_app/providers/auth_provider.dart';
 import 'package:aquatrade_app/providers/listing_provider.dart';
+import 'package:aquatrade_app/data/repositories/auth_repository.dart';
+import 'package:aquatrade_app/data/services/remote/api_service.dart';
 import 'package:aquatrade_app/data/models/listing_model.dart';
+
+class _MockApiService extends Mock implements ApiService {}
 
 class MockListingProvider extends Mock implements ListingProvider {
   @override
@@ -54,10 +59,13 @@ void main() {
     });
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: ChangeNotifierProvider<ListingProvider>.value(
-          value: mockProvider,
-          child: const CreateListingScreen(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository(_MockApiService()))),
+          ChangeNotifierProvider<ListingProvider>.value(value: mockProvider),
+        ],
+        child: const MaterialApp(
+          home: CreateListingScreen(),
         ),
       ),
     );

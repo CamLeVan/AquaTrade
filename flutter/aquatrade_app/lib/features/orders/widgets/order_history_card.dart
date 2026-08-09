@@ -5,6 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/models/order_model.dart';
 import '../../../widgets/animations.dart';
+import '../../../widgets/app_smart_image.dart';
 import '../../../widgets/status_chip.dart';
 
 /// Tab filter UI ↔ BE status (audit):
@@ -21,7 +22,10 @@ extension OrderStatusFilterX on OrderStatusFilter {
         return true;
       case OrderStatusFilter.awaitingPayment:
         return status == OrderStatus.PENDING ||
-            status == OrderStatus.ESCROW_LOCKED;
+            status == OrderStatus.ESCROW_LOCKED ||
+            status == OrderStatus.PREPARING ||
+            status == OrderStatus.COUNTING_AI ||
+            status == OrderStatus.AI_VERIFIED;
       case OrderStatusFilter.shipping:
         return status == OrderStatus.SHIPPING ||
             status == OrderStatus.DELIVERED ||
@@ -39,13 +43,19 @@ extension OrderStatusUiX on OrderStatus {
   String get historyLabel {
     switch (this) {
       case OrderStatus.PENDING:
-      case OrderStatus.ESCROW_LOCKED:
-      case OrderStatus.PREPARING:
         return 'Chờ thanh toán';
+      case OrderStatus.ESCROW_LOCKED:
+        return 'Đã khóa Escrow';
+      case OrderStatus.PREPARING:
+        return 'Đang chuẩn bị';
+      case OrderStatus.COUNTING_AI:
+        return 'Đang đếm AI';
+      case OrderStatus.AI_VERIFIED:
+        return 'AI đã chốt';
       case OrderStatus.SHIPPING:
-        return 'Đang giao';
+        return 'Đang giao hàng';
       case OrderStatus.DELIVERED:
-        return 'Đã giao hàng';
+        return 'Đã giao tới';
       case OrderStatus.READY_TO_PAYOUT:
         return 'Chờ giải ngân';
       case OrderStatus.DISPUTED:
@@ -62,26 +72,31 @@ extension OrderStatusUiX on OrderStatus {
   StatusChipType get historyChipType {
     switch (this) {
       case OrderStatus.PENDING:
-      case OrderStatus.ESCROW_LOCKED:
       case OrderStatus.PREPARING:
         return StatusChipType.tertiary;
+      case OrderStatus.ESCROW_LOCKED:
+      case OrderStatus.AI_VERIFIED:
+        return StatusChipType.success;
+      case OrderStatus.COUNTING_AI:
       case OrderStatus.SHIPPING:
       case OrderStatus.DELIVERED:
         return StatusChipType.info;
       case OrderStatus.READY_TO_PAYOUT:
-        return StatusChipType.success;
+        return StatusChipType.successDeep;
       case OrderStatus.DISPUTED:
+      case OrderStatus.CANCELLED:
         return StatusChipType.errorSoft;
       case OrderStatus.COMPLETED:
         return StatusChipType.successDeep;
-      case OrderStatus.CANCELLED:
-        return StatusChipType.errorSoft;
       default:
         return StatusChipType.info;
     }
   }
 
-  bool get historyShowDot => this == OrderStatus.SHIPPING || this == OrderStatus.DELIVERED;
+  bool get historyShowDot =>
+      this == OrderStatus.COUNTING_AI ||
+      this == OrderStatus.SHIPPING ||
+      this == OrderStatus.DELIVERED;
 
   String get historyPrimaryAction =>
       this == OrderStatus.COMPLETED ? 'MUA LẠI' : 'CHI TIẾT';
@@ -100,6 +115,7 @@ class OrderHistoryCard extends StatelessWidget {
     required this.unitPriceLabel,
     required this.totalLabel,
     required this.primaryActionLabel,
+    this.timeLabel,
     this.sellerAvatar,
     this.productImage,
     this.productImageUrl,
@@ -110,6 +126,7 @@ class OrderHistoryCard extends StatelessWidget {
   });
 
   final String sellerName;
+  final String? timeLabel;
   final String? sellerAvatar;
   final String statusLabel;
   final StatusChipType statusType;
@@ -158,8 +175,23 @@ class OrderHistoryCard extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(sellerName,
-                      style: AppTypography.itemTitle.copyWith(fontSize: 14)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(sellerName,
+                          style: AppTypography.itemTitle.copyWith(fontSize: 14)),
+                      if (timeLabel != null && timeLabel!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          timeLabel!,
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 StatusChip(
                   label: statusLabel,
@@ -268,12 +300,11 @@ class OrderHistoryCard extends StatelessWidget {
         errorBuilder: (_, _, _) => _placeholder(width, height, fallback),
       );
     } else if (url != null && url.isNotEmpty) {
-      child = Image.network(
-        url,
+      child = AppSmartImage(
+        imageUrl: url,
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(width, height, fallback),
       );
     } else {
       child = _placeholder(width, height, fallback);

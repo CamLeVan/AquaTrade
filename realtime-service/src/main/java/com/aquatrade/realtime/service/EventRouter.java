@@ -79,11 +79,13 @@ public class EventRouter {
         if (ORDER_EVENTS.contains(event.getEventType())) {
             requireOrderId(event);
             destinations.add(orderTopic(event.getOrderId()));
+            destinations.add("/topic/admin/orders");
         }
         if (event.getEventType() == EventType.DISPUTE_CREATED) {
             requireOrderId(event);
             destinations.add(orderTopic(event.getOrderId()));
             destinations.add("/topic/admin/disputes");
+            destinations.add("/topic/admin/orders");
         }
         if (event.getEventType() == EventType.USER_NOTIFICATION) {
             List<String> userIds = normalizedUserTargets(event);

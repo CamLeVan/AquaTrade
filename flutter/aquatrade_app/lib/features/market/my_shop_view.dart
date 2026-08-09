@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
@@ -164,7 +166,7 @@ class _MyShopViewState extends State<MyShopView> {
         for (final o in sellerOrders) ...[
           OrderCard(
             orderCode: '#${o.id.substring(0, o.id.length > 8 ? 8 : o.id.length)}',
-            customer: 'Người mua sỉ',
+            customer: o.buyerName.isNotEmpty ? o.buyerName : 'Người mua sỉ',
             status: _orderStatusLabel(o.status),
             statusType: o.status == OrderStatus.COMPLETED
                 ? StatusChipType.success
@@ -172,13 +174,16 @@ class _MyShopViewState extends State<MyShopView> {
                     ? StatusChipType.error
                     : StatusChipType.tertiary,
             statusPulse: o.status == OrderStatus.PENDING,
-            timeAgo: 'Gần đây',
+            timeAgo:
+                '${o.createdAt.hour.toString().padLeft(2, '0')}:${o.createdAt.minute.toString().padLeft(2, '0')} ${o.createdAt.day.toString().padLeft(2, '0')}/${o.createdAt.month.toString().padLeft(2, '0')}/${o.createdAt.year}',
             productName: o.listingTitle,
             quantity: '${o.finalQuantity} sản phẩm',
             price: AppFormatters.formatCurrency(o.totalPrice),
             actionLabel: 'Chi tiết đơn',
             actionPrimary: true,
-            assetPath: 'assets/images/market/tom_su.jpg',
+            assetPath: null,
+            onDetail: () => context.push(AppRoutes.orderDetailPath(o.id)),
+            onAction: () => context.push(AppRoutes.orderDetailPath(o.id)),
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -264,7 +269,10 @@ class _MyShopViewState extends State<MyShopView> {
                     ? 'Chờ duyệt'
                     : 'Đã ẩn',
             assetPath: null,
-            // Không fallback ảnh tôm giả khi thiếu thumbnail.
+            imageUrl: l.thumbnailUrl.isNotEmpty
+                ? l.thumbnailUrl
+                : (l.imageUrls.isNotEmpty ? l.imageUrls.first : null),
+            onEdit: () => context.push(AppRoutes.productOf(l.id)),
           ),
           const SizedBox(height: AppSpacing.md),
         ],

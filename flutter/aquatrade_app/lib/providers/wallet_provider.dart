@@ -10,7 +10,10 @@ class WalletProvider with ChangeNotifier {
   bool _isLoading = false;
   String _errorMessage = '';
 
+  List<TransactionModel> _pendingDeposits = [];
+
   WalletModel? get wallet => _wallet;
+  List<TransactionModel> get pendingDeposits => _pendingDeposits;
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
 
@@ -25,6 +28,37 @@ class WalletProvider with ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> fetchPendingDeposits() async {
+    try {
+      _pendingDeposits = await _repo.getPendingDeposits();
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+    }
+  }
+
+  Future<bool> approveDeposit(String id) async {
+    try {
+      await _repo.approveDeposit(id);
+      await fetchPendingDeposits();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> rejectDeposit(String id) async {
+    try {
+      await _repo.rejectDeposit(id);
+      await fetchPendingDeposits();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
     }
   }
 

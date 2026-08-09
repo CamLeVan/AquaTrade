@@ -17,6 +17,7 @@ import '../../data/models/listing_model.dart';
 import '../auth/auth_navigation.dart';
 import 'widgets/ai_analysis_panel.dart';
 import 'widgets/product_bottom_bar.dart';
+import '../../widgets/app_smart_image.dart';
 
 /// Chi tiết sản phẩm — bind `GET /listings/{id}` (không hardcode Figma).
 class ProductDetailScreen extends StatefulWidget {
@@ -224,14 +225,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (url != null)
-            Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, error, stackTrace) => _imagePlaceholder(),
-            )
-          else
-            _imagePlaceholder(),
+          AppSmartImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            placeholder: _imagePlaceholder(),
+          ),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

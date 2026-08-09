@@ -58,7 +58,7 @@ public class Listing extends BaseObject {
     @Column(name = "moderation_note", columnDefinition = "TEXT")
     private String moderationNote;
 
-    @Column(name = "thumbnail_url")
+    @Column(name = "thumbnail_url", columnDefinition = "TEXT")
     private String thumbnailUrl;
 
     @Enumerated(EnumType.STRING)

@@ -133,6 +133,27 @@ class OrderRepository {
     _api.parseData<dynamic>(response);
   }
 
+  Future<void> updateOrderStatus(String orderId, String status) async {
+    final response = await _api.put('/orders/$orderId/status', queryParameters: {
+      'status': status,
+    });
+    _api.parseData<dynamic>(response);
+  }
+
+  Future<void> approvePayout(String orderId) async {
+    final response = await _api.post('/orders/$orderId/approve-payout');
+    _api.parseData<dynamic>(response);
+  }
+
+  Future<List<OrderModel>> getAdminOrders() async {
+    final response = await _api.get('/admin/orders');
+    final data = _api.parseData<List<dynamic>>(response);
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(OrderModel.fromJson)
+        .toList();
+  }
+
   Future<List<OrderModel>> checkoutCart({
     required List<Map<String, dynamic>> items,
   }) async {

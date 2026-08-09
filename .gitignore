@@ -45,6 +45,8 @@ ENV/
 !flutter/aquatrade_app/assets/**/*.png
 # Stitch HTML/PNG chỉ dùng local để đối chiếu design — không commit
 flutter/aquatrade_app/assets/images/stitch_*/
+ai-service/data/inputs/
+ai-service/data/outputs/
 
 # =========================
 # 2. JAVA (Backend Spring Boot)

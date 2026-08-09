@@ -169,11 +169,14 @@ public class AdminServiceImpl implements AdminService {
         return orderRepository.findAll().stream().map(o -> {
             AdminDto.OrderSummary summary = new AdminDto.OrderSummary();
             summary.setId(o.getId());
-            summary.setBuyerName(o.getBuyer().getFullName());
-            summary.setSellerName(o.getListing().getSeller().getFullName());
-            summary.setListingStatus(o.getListing().getStatus());
+            summary.setListingTitle(o.getListing() != null ? o.getListing().getTitle() : "");
+            summary.setBuyerName(o.getBuyer() != null ? o.getBuyer().getFullName() : "");
+            summary.setSellerName((o.getListing() != null && o.getListing().getSeller() != null) ? o.getListing().getSeller().getFullName() : "");
+            summary.setListingStatus(o.getListing() != null ? o.getListing().getStatus() : null);
             summary.setOrderStatus(o.getStatus());
             summary.setTotalPrice(o.getTotalPrice());
+            summary.setFinalQuantity(o.getFinalQuantity());
+            summary.setUnitPriceAtPurchase(o.getUnitPriceAtPurchase());
             summary.setCreatedAt(o.getCreatedAt());
             return summary;
         }).collect(Collectors.toList());

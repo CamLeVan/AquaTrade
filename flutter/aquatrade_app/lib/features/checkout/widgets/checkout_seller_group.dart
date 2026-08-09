@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_smart_image.dart';
 import '../../../widgets/status_chip.dart';
 
 class CheckoutLineItem {
@@ -200,10 +201,9 @@ class CheckoutSellerGroup extends StatelessWidget {
 
   Widget _productImage(CheckoutLineItem item) {
     if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
-      return Image.network(
-        item.imageUrl!,
+      return AppSmartImage(
+        imageUrl: item.imageUrl!,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _imageFallback(),
       );
     }
     if (item.imageAsset != null && item.imageAsset!.isNotEmpty) {

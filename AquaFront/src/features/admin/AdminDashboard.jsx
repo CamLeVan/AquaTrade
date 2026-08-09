@@ -466,7 +466,7 @@ const AdminDashboard = () => {
             const response = await api.get('/orders/escrow-details');
             if (response.data.status === 'success') {
                 // Hiển thị đơn hàng đang chờ duyệt HOẶC đang trong quá trình vận chuyển HOẶC chờ giải ngân
-                const shippingStatuses = ['ESCROW_LOCKED', 'PREPARING', 'SHIPPING', 'DELIVERED', 'READY_TO_PAYOUT'];
+                const shippingStatuses = ['ESCROW_LOCKED', 'PREPARING', 'COUNTING_AI', 'AI_VERIFIED', 'SHIPPING', 'DELIVERED', 'READY_TO_PAYOUT'];
                 setPendingOrders(response.data.data.filter(o => shippingStatuses.includes(o.status)));
             }
         } catch (error) {
@@ -482,6 +482,14 @@ const AdminDashboard = () => {
             fetchSellerOrders();
         }
     };
+
+    useEffect(() => {
+        refreshVisibleOrders();
+        const interval = setInterval(() => {
+            refreshVisibleOrders();
+        }, 5000);
+        return () => clearInterval(interval);
+    }, [user?.role]);
 
     useEffect(() => {
         if (!aiOrder?.id || aiStage !== 'analyzing') return;
@@ -528,15 +536,23 @@ const AdminDashboard = () => {
             ...pendingOrders.map(order => order.id)
         ].filter(Boolean)));
 
-        if (orderIds.length === 0) return;
-
         const unsubscribers = orderIds.map(orderId => realtimeClient.subscribeOrder(orderId, (event) => {
             if (ORDER_REFRESH_EVENT_TYPES.has(event.eventType)) {
                 refreshVisibleOrders();
             }
         }));
 
-        return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+        let adminUnsub = null;
+        if (user?.role === 'ADMIN') {
+            adminUnsub = realtimeClient.subscribe('/topic/admin/orders', (event) => {
+                refreshVisibleOrders();
+            });
+        }
+
+        return () => {
+            unsubscribers.forEach(unsubscribe => unsubscribe());
+            if (adminUnsub) adminUnsub();
+        };
     }, [sellerOrders, pendingOrders, user?.role]);
 
     const handleUpdateStatus = async (orderId, newStatus) => {
@@ -1543,7 +1559,9 @@ const DepositTable = ({ deposits, onApprove, onReject }) => (
                 <tr key={d.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-8 py-4">
                         <p className="text-sm font-bold text-slate-800">#{d.id.substring(0, 8).toUpperCase()}</p>
-                        <p className="text-[10px] text-orange-500 font-bold uppercase tracking-tighter">NẠP TIỀN VÀO VÍ</p>
+                        <p className="text-xs font-semibold text-slate-600">{d.userName || 'Người dùng'}</p>
+                        {d.userEmail && <p className="text-[10px] text-slate-400">{d.userEmail}</p>}
+                        <p className="text-[10px] text-orange-500 font-bold uppercase tracking-tighter mt-0.5">NẠP TIỀN VÀO VÍ</p>
                     </td>
                     <td className="px-8 py-4">
                         <span className="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded">

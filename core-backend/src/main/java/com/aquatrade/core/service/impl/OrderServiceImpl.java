@@ -613,9 +613,9 @@ public class OrderServiceImpl implements OrderService {
                         throw new IllegalArgumentException("Chỉ người mua mới được phép xác nhận hoàn thành đơn hàng.");
                 }
 
-                if (order.getStatus() != OrderStatus.DELIVERED) {
+                if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.AI_VERIFIED && order.getStatus() != OrderStatus.SHIPPING) {
                         throw new IllegalArgumentException(
-                                        "Bạn chỉ có thể xác nhận hoàn tất sau khi đơn hàng đã được giao tới (DELIVERED).");
+                                        "Bạn chỉ có thể xác nhận hoàn tất sau khi đơn hàng đã đếm AI hoặc đang giao hàng (AI_VERIFIED / DELIVERED / SHIPPING).");
                 }
 
                 OrderStatus previousStatus = order.getStatus();
@@ -639,9 +639,9 @@ public class OrderServiceImpl implements OrderService {
                         throw new SecurityException("Chỉ Quản trị viên mới có quyền duyệt giải ngân tiền.");
                 }
 
-                if (order.getStatus() != OrderStatus.READY_TO_PAYOUT) {
+                if (order.getStatus() != OrderStatus.READY_TO_PAYOUT && order.getStatus() != OrderStatus.AI_VERIFIED && order.getStatus() != OrderStatus.DELIVERED) {
                         throw new IllegalArgumentException(
-                                        "Đơn hàng phải ở trạng thái READY_TO_PAYOUT mới có thể duyệt chi.");
+                                        "Đơn hàng chưa ở trạng thái sẵn sàng giải ngân (Cần READY_TO_PAYOUT hoặc AI_VERIFIED hoặc DELIVERED).");
                 }
 
                 // --- LOGIC TÍNH TIỀN THEO MÔ HÌNH MỚI ---

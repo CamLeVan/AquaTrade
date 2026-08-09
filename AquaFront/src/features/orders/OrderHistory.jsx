@@ -609,13 +609,8 @@ const OrderHistory = () => {
                                                         order.status === 'DISPUTED' ? 'bg-rose-50 text-rose-600 border-rose-100 animate-pulse' :
                                                             order.status === 'CANCELLED' ? 'bg-slate-50 text-slate-400 border-slate-100' :
                                                                 'bg-cyan-50 text-cyan-600 border-cyan-100'}`}>
-                                                {order.status === 'ESCROW_LOCKED' ? 'Đã xác nhận' :
+                                                {order.status === 'ESCROW_LOCKED' ? 'Đã khóa Escrow' :
                                                     order.status === 'PREPARING' ? 'Đang chuẩn bị' :
-                                                        order.status === 'SHIPPING' ? 'Đang giao hàng' :
-                                                            order.status === 'DELIVERED' ? 'Đã giao tới' :
-                                                                order.status === 'DISPUTED' ? 'Đang khiếu nại' :
-                                                                    order.status === 'CANCELLED' ? 'Đã hoàn tiền' :
-                                                                        order.status === 'READY_TO_PAYOUT' ? 'Chờ duyệt chi' :
                                                                             order.status === 'COMPLETED' ? 'Hoàn tất' : order.status}
                                             </div>
                                         </div>
@@ -671,7 +666,7 @@ const OrderHistory = () => {
 
                                     {/* Quick Actions - Smaller buttons */}
                                     <div className="flex md:flex-col gap-2 justify-center lg:w-32 pt-4 md:pt-0 md:pl-5 border-t md:border-t-0 md:border-l border-slate-100">
-                                        {user?.role === 'BUYER' && order.status === 'DELIVERED' && (
+                                        {user?.role === 'BUYER' && ['DELIVERED', 'AI_VERIFIED', 'SHIPPING', 'PREPARING', 'ESCROW_LOCKED'].includes(order.status) && (
                                             <div className="flex flex-col gap-2 w-full">
                                                 <button
                                                     onClick={() => handleCompleteOrder(order.id)}

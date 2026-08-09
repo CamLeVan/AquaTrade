@@ -17,6 +17,8 @@ enum PaymentMethod { VNPAY, MOMO, BANK_TRANSFER }
 class TransactionModel {
   final String id;
   final String? orderId;
+  final String? userName;
+  final String? userEmail;
   final double amount;
   final double postBalance;
   final TransactionType type;
@@ -27,6 +29,8 @@ class TransactionModel {
   TransactionModel({
     required this.id,
     this.orderId,
+    this.userName,
+    this.userEmail,
     required this.amount,
     required this.postBalance,
     required this.type,
@@ -39,6 +43,8 @@ class TransactionModel {
     return TransactionModel(
       id: json['id'] ?? '',
       orderId: json['orderId'],
+      userName: json['userName'],
+      userEmail: json['userEmail'],
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       postBalance: (json['postBalance'] as num?)?.toDouble() ?? 0.0,
       type: TransactionType.values.firstWhere(

@@ -19,6 +19,7 @@ import '../../widgets/app_top_bar.dart';
 import '../../widgets/auth_gate_view.dart';
 import '../auth/auth_navigation.dart';
 import 'widgets/checkout_seller_group.dart';
+import '../../widgets/location_map_picker_modal.dart';
 
 /// Xác nhận thanh toán — data từ giỏ đã chọn + profile/wallet API.
 class CheckoutConfirmScreen extends StatefulWidget {
@@ -282,8 +283,10 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
     final address = _addressCtrl.text.trim();
     final phone = context.read<AuthProvider>().currentUser?.phoneNumber?.trim() ?? '';
     if (phone.isEmpty || address.isEmpty) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 3),
           content: Text(
             phone.isEmpty && address.isEmpty
                 ? 'Cập nhật SĐT và địa chỉ trong hồ sơ trước khi đặt hàng'
@@ -391,14 +394,43 @@ class _CheckoutConfirmScreenState extends State<CheckoutConfirmScreen> {
             children: [
               const Icon(Icons.location_on, size: 18, color: AppColors.primary),
               const SizedBox(width: AppSpacing.xs),
-              Text(
-                'ĐỊA CHỈ NHẬN HÀNG',
-                style: AppTypography.chip.copyWith(
-                  letterSpacing: 0.8,
-                  color: AppColors.textSecondary,
+              Expanded(
+                child: Text(
+                  'ĐỊA CHỈ NHẬN HÀNG',
+                  style: AppTypography.chip.copyWith(
+                    letterSpacing: 0.8,
+                    color: AppColors.textSecondary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
+              PressableScale(
+                onTap: () async {
+                  final res = await LocationMapPickerModal.show(
+                    context,
+                    initialAddress: _addressCtrl.text.trim(),
+                  );
+                  if (res != null && mounted) {
+                    setState(() {
+                      _addressCtrl.text = res['fullAddress'] ?? _addressCtrl.text;
+                      _editingAddress = true;
+                    });
+                  }
+                },
+                child: Row(
+                  children: [
+                    const Icon(Icons.map_outlined, size: 14, color: AppColors.primary),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Bản đồ',
+                      style: AppTypography.chip.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
               PressableScale(
                 onTap: _savingAddress ? null : () => _onAddressAction(),
                 child: Text(

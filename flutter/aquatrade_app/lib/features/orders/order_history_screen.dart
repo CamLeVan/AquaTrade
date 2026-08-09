@@ -30,6 +30,7 @@ class _OrderRow {
     required this.totalLabel,
     required this.primaryAction,
     this.id = '',
+    this.timeLabel,
     this.sellerAvatar,
     this.productImage,
     this.productImageUrl,
@@ -39,6 +40,7 @@ class _OrderRow {
   final String id;
   final OrderStatusFilter filter;
   final String sellerName;
+  final String? timeLabel;
   final String? sellerAvatar;
   final String statusLabel;
   final StatusChipType statusType;
@@ -53,10 +55,14 @@ class _OrderRow {
   final String primaryAction;
 
   factory _OrderRow.fromModel(OrderModel o) {
+    final dt = o.createdAt;
+    final timeStr =
+        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} - ${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
     return _OrderRow(
       id: o.id,
       filter: _filterFor(o.status),
       sellerName: o.sellerName.isNotEmpty ? o.sellerName : 'Người bán',
+      timeLabel: timeStr,
       statusLabel: o.status.historyLabel,
       statusType: o.status.historyChipType,
       statusShowDot: o.status.historyShowDot,
@@ -298,6 +304,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     final o = items[i];
                     return OrderHistoryCard(
                       sellerName: o.sellerName,
+                      timeLabel: o.timeLabel,
                       sellerAvatar: o.sellerAvatar,
                       statusLabel: o.statusLabel,
                       statusType: o.statusType,

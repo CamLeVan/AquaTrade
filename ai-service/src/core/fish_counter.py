@@ -118,10 +118,11 @@ class FishCounter:
             logging.error(f"Error initializing FishCounter: {e}")
             raise
 
-    def start_counting(self, video_path=None, order_id=None):
+    def start_counting(self, video_path=None, order_id=None, proof_id=None):
         """Bắt đầu đếm cá"""
         try:
             self.current_order_id = order_id
+            self.current_proof_id = proof_id
             # Nếu đang đếm, dừng trước
             if self.is_counting:
                 self.stop_counting()
@@ -785,15 +786,26 @@ class FishCounter:
             os.makedirs(os.path.join("data", "outputs"), exist_ok=True)
             
             # Lấy proof_id từ job config nếu có
-            proof_id = None
+            proof_id = getattr(self, 'current_proof_id', None)
             order_id = getattr(self, 'current_order_id', None)
+            job_data = {}
             if order_id:
-                job_config_path = os.path.join("data", "outputs", f"job_{order_id}.json")
-                if os.path.exists(job_config_path):
+                outputs_dir = os.path.join("data", "outputs")
+                target_job_file = f"job_{order_id}_{proof_id}.json" if proof_id else None
+                job_path = os.path.join(outputs_dir, target_job_file) if target_job_file and os.path.exists(os.path.join(outputs_dir, target_job_file)) else None
+                
+                if not job_path:
+                    job_files = [f for f in os.listdir(outputs_dir) if f.startswith(f"job_{order_id}")] if os.path.exists(outputs_dir) else []
+                    if job_files:
+                        job_files.sort(key=lambda x: os.path.getmtime(os.path.join(outputs_dir, x)), reverse=True)
+                        job_path = os.path.join(outputs_dir, job_files[0])
+                
+                if job_path and os.path.exists(job_path):
                     try:
-                        with open(job_config_path, 'r', encoding='utf-8') as jf:
+                        with open(job_path, 'r', encoding='utf-8') as jf:
                             job_data = json.load(jf)
-                            proof_id = job_data.get('proofId')
+                            if not proof_id:
+                                proof_id = job_data.get('proofId')
                     except Exception:
                         pass
 
@@ -801,7 +813,8 @@ class FishCounter:
             final_image_url = ""
             if hasattr(self, 'latest_frame') and self.latest_frame is not None:
                 if order_id:
-                    temp_path = os.path.join("data", "outputs", f"order_{order_id}_temp.jpg")
+                    suffix = f"_{proof_id}" if proof_id else ""
+                    temp_path = os.path.join("data", "outputs", f"order_{order_id}{suffix}_temp.jpg")
                     cv2.imwrite(temp_path, self.latest_frame)
                     
                     try:
@@ -846,55 +859,50 @@ class FishCounter:
                 json.dump(result, f)
             
             # Tự động gửi kết quả về Spring Boot Callback URL nếu có cấu hình job
-            if order_id:
-                job_config_path = os.path.join("data", "outputs", f"job_{order_id}.json")
-                if os.path.exists(job_config_path):
-                    try:
-                        import urllib.request
-                        import hashlib
-                        import threading
+            if order_id and job_data:
+                try:
+                    import urllib.request
+                    import hashlib
+                    import threading
+                    
+                    callback_url = job_data.get('callbackUrl')
+                    proof_id = job_data.get('proofId')
+                    
+                    if callback_url and proof_id:
+                        # Tính toán SHA-256 bảo mật chống gian lận
+                        raw_data = f"{order_id}_{proof_id}_{self.final_count}_fish_healthy"
+                        security_hash = hashlib.sha256(raw_data.encode('utf-8')).hexdigest()
                         
-                        with open(job_config_path, 'r', encoding='utf-8') as jf:
-                            job_data = json.load(jf)
+                        done_payload = {
+                            "status": "DONE",
+                            "orderId": str(order_id),
+                            "aiFishCount": int(self.final_count),
+                            "healthScore": 98,
+                            "qualityStatus": "NORMAL",
+                            "aiImageUrl": final_image_url,
+                            "proofHash": security_hash
+                        }
                         
-                        callback_url = job_data.get('callbackUrl')
-                        proof_id = job_data.get('proofId')
-                        
-                        if callback_url and proof_id:
-                            # Tính toán SHA-256 bảo mật chống gian lận
-                            raw_data = f"{order_id}_{proof_id}_{self.final_count}_fish_healthy"
-                            security_hash = hashlib.sha256(raw_data.encode('utf-8')).hexdigest()
-                            
-                            done_payload = {
-                                "status": "DONE",
-                                "orderId": str(order_id),
-                                "aiFishCount": int(self.final_count),
-                                "healthScore": 98,
-                                "qualityStatus": "NORMAL",
-                                "aiImageUrl": final_image_url,
-                                "proofHash": security_hash
+                        req = urllib.request.Request(
+                            callback_url,
+                            data=json.dumps(done_payload).encode('utf-8'),
+                            headers={
+                                'Content-Type': 'application/json',
+                                'X-Internal-Secret': 'AquaTrade-AI-Secret-Key-2026'
                             }
-                            
-                            req = urllib.request.Request(
-                                callback_url,
-                                data=json.dumps(done_payload).encode('utf-8'),
-                                headers={
-                                    'Content-Type': 'application/json',
-                                    'X-Internal-Secret': 'AquaTrade-AI-Secret-Key-2026'
-                                }
-                            )
-                            
-                            def send_post():
-                                try:
-                                    with urllib.request.urlopen(req, timeout=5) as response:
-                                        res_body = response.read().decode('utf-8')
-                                        logging.info(f"✅ Callback sent successfully to Spring Boot: {res_body}")
-                                except Exception as post_err:
-                                    logging.error(f"❌ Failed to send callback to Spring Boot: {post_err}")
-                            
-                            threading.Thread(target=send_post, daemon=True).start()
-                    except Exception as job_err:
-                        logging.error(f"Error processing callback job: {job_err}")
+                        )
+                        
+                        def send_post():
+                            try:
+                                with urllib.request.urlopen(req, timeout=5) as response:
+                                    res_body = response.read().decode('utf-8')
+                                    logging.info(f"✅ Callback sent successfully to Spring Boot: {res_body}")
+                            except Exception as post_err:
+                                logging.error(f"❌ Failed to send callback to Spring Boot: {post_err}")
+                        
+                        threading.Thread(target=send_post, daemon=True).start()
+                except Exception as job_err:
+                    logging.error(f"Error processing callback job: {job_err}")
                 
             return result
         except Exception as e:

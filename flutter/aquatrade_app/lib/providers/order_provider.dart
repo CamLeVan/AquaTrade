@@ -48,6 +48,7 @@ class OrderProvider with ChangeNotifier {
       } else {
         _orders = await _repo.getMyOrders();
       }
+      _orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -204,6 +205,53 @@ class OrderProvider with ChangeNotifier {
     notifyListeners();
     try {
       await _repo.confirmAi(orderId);
+      await fetchOrderById(orderId);
+    } catch (e) {
+      _error = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> approvePayout(String orderId) async {
+    _isLoading = true;
+    _error = '';
+    notifyListeners();
+    try {
+      await _repo.approvePayout(orderId);
+      await fetchAdminOrders();
+    } catch (e) {
+      _error = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchAdminOrders() async {
+    _isLoading = true;
+    _error = '';
+    notifyListeners();
+    try {
+      _orders = await _repo.getAdminOrders();
+      _orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    } catch (e) {
+      _error = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateOrderStatus(String orderId, OrderStatus status) async {
+    _isLoading = true;
+    _error = '';
+    notifyListeners();
+    try {
+      await _repo.updateOrderStatus(orderId, status.name);
       await fetchOrderById(orderId);
     } catch (e) {
       _error = e.toString();

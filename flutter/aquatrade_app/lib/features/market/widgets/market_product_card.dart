@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/animations.dart';
+import '../../../widgets/app_smart_image.dart';
 
 /// Thẻ sản phẩm dạng full-width trên màn Chợ:
 /// ảnh (kèm badge AI góc trên) + tên + giá + nút thêm vào giỏ.
@@ -109,24 +110,17 @@ class MarketProductCard extends StatelessWidget {
   }
 
   Widget _imageArea() {
-    Widget image;
-    if (assetPath != null) {
-      image = Image.asset(assetPath!, fit: BoxFit.cover);
-    } else if (imageUrl != null) {
-      image = Image.network(imageUrl!, fit: BoxFit.cover);
-    } else {
-      image = const Center(
-        child: Icon(Icons.set_meal, size: 40, color: AppColors.primary30),
-      );
-    }
-
     return Stack(
       children: [
         Container(
           height: 128,
           width: double.infinity,
           color: AppColors.imagePlaceholder,
-          child: image,
+          child: AppSmartImage(
+            imageUrl: imageUrl,
+            assetPath: assetPath,
+            fit: BoxFit.cover,
+          ),
         ),
         Positioned(
           left: AppSpacing.xs,

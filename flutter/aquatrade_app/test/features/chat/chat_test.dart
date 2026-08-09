@@ -3,7 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 
+import 'package:provider/provider.dart';
 import 'package:aquatrade_app/features/chat/chat_screen.dart';
+import 'package:aquatrade_app/providers/auth_provider.dart';
+import 'package:aquatrade_app/data/repositories/auth_repository.dart';
+import 'package:aquatrade_app/data/services/remote/api_service.dart';
+
+class _MockApiService extends Mock implements ApiService {}
 
 class MockHttpOverrides extends HttpOverrides {
   @override
@@ -34,8 +40,13 @@ void main() {
     });
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: ChatScreen(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository(_MockApiService()))),
+        ],
+        child: const MaterialApp(
+          home: ChatScreen(),
+        ),
       ),
     );
 
