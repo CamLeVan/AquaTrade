@@ -41,7 +41,7 @@ abstract final class LoginReasons {
       case account:
         return 'Đăng nhập để xem hồ sơ và quản lý tài khoản.';
       case chat:
-        return 'Đăng nhập để trò chuyện với người bán.';
+        return 'Đăng nhập để xem và gửi tin nhắn.';
       case ai:
         return 'Đăng nhập để sử dụng Quét AI / phân tích thủy sản.';
       default:

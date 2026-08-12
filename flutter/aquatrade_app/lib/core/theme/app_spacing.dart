@@ -14,6 +14,8 @@ class AppSpacing {
   static const double radiusMd = 8;
   static const double radiusLg = 12;
   static const double radiusXl = 16;
+  static const double radiusPill = 999;
+  static const double radiusFull = 999;
 
   /// Lề ngang màn hình
   static const double screenPadding = 24;

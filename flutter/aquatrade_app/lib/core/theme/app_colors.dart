@@ -22,6 +22,8 @@ class AppColors {
   static const Color onDark = Color(0xFFFFFFFF);
 
   // Trạng thái / chip
+  static const Color secondary = Color(0xFF0D9488); // teal đậm phụ
+  static const Color secondary10 = Color(0x1A0D9488);
   static const Color tertiary = Color(0xFF3B82F6); // icon xanh dương (Stitch)
   static const Color infoBg = Color(0xFFDBEAFE); // chip "CHỜ DUYỆT"
   static const Color infoText = Color(0xFF1E40AF);

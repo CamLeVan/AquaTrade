@@ -14,11 +14,7 @@ class ApiException implements Exception {
 
 String _defaultApiBaseUrl() {
   if (kIsWeb) return 'http://localhost:8080/api/v1';
-  // Android emulator → host máy qua 10.0.2.2; iOS Simulator / desktop → localhost.
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    return 'http://10.0.2.2:8080/api/v1';
-  }
-  return 'http://localhost:8080/api/v1';
+  return 'http://192.168.1.24:8080/api/v1';
 }
 
 class ApiService {

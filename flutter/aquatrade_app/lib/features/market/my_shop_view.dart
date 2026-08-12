@@ -272,7 +272,61 @@ class _MyShopViewState extends State<MyShopView> {
             imageUrl: l.thumbnailUrl.isNotEmpty
                 ? l.thumbnailUrl
                 : (l.imageUrls.isNotEmpty ? l.imageUrls.first : null),
-            onEdit: () => context.push(AppRoutes.productOf(l.id)),
+            onEdit: () async {
+              await context.push(AppRoutes.createListing, extra: l);
+              if (mounted) {
+                context.read<ListingProvider>().fetchSellerListings();
+              }
+            },
+            onDelete: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: AppColors.card,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                  ),
+                  title: Text('Xác nhận xóa', style: AppTypography.sectionTitle),
+                  content: Text(
+                    'Bạn có chắc chắn muốn xóa sản phẩm "${l.title}" không?',
+                    style: AppTypography.body,
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('HỦY', style: TextStyle(color: AppColors.textSecondary)),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('XÓA NGAY', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirm == true && mounted) {
+                try {
+                  await context.read<ListingProvider>().deleteListing(l.id);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Đã xóa sản phẩm thành công!'),
+                        backgroundColor: AppColors.primary,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Lỗi xóa sản phẩm: $e'),
+                        backgroundColor: AppColors.error,
+                      ),
+                    );
+                  }
+                }
+              }
+            },
           ),
           const SizedBox(height: AppSpacing.md),
         ],

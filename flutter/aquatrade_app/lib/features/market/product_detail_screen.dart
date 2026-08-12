@@ -13,6 +13,8 @@ import '../../core/utils/formatters.dart';
 import '../../providers/listing_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/chat_provider.dart';
+import '../../shared_providers/role_provider.dart';
 import '../../data/models/listing_model.dart';
 import '../auth/auth_navigation.dart';
 import 'widgets/ai_analysis_panel.dart';
@@ -117,13 +119,127 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       appBar: AppTopBar.subPage(
         title: 'Chi tiết sản phẩm',
         centerTitle: true,
-        trailing: PressableScale(
-          onTap: () {},
-          child: const SizedBox(
-            width: 48,
-            child: Icon(Icons.share_outlined,
-                size: 20, color: AppColors.textPrimary),
-          ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (listing != null &&
+                (context.watch<AuthProvider>().currentUser?.id == listing.sellerId ||
+                 context.watch<RoleProvider>().currentRole == UserRole.admin ||
+                 context.watch<AuthProvider>().currentUser?.role.name == 'ADMIN')) ...[
+              PressableScale(
+                onTap: () async {
+                  await context.push(AppRoutes.createListing, extra: listing);
+                  if (mounted) {
+                    _fetchDetail();
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary10,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.edit_outlined, size: 14, color: AppColors.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Sửa',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              PressableScale(
+                onTap: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: AppColors.card,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                      ),
+                      title: Text('Xác nhận xóa', style: AppTypography.sectionTitle),
+                      content: Text(
+                        'Bạn có chắc chắn muốn xóa sản phẩm "${listing.title}" không?',
+                        style: AppTypography.body,
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('HỦY', style: TextStyle(color: AppColors.textSecondary)),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text('XÓA NGAY', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (confirm == true && mounted) {
+                    try {
+                      await context.read<ListingProvider>().deleteListing(listing.id);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Đã xóa sản phẩm thành công!'),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                        context.pop();
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Lỗi xóa sản phẩm: $e'),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    }
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorBg,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.delete_outline, size: 14, color: AppColors.error),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Xóa',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            PressableScale(
+              onTap: () {},
+              child: const SizedBox(
+                width: 36,
+                child: Icon(Icons.share_outlined,
+                    size: 20, color: AppColors.textPrimary),
+              ),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: ProductBottomBar(
@@ -141,12 +257,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             );
             return;
           }
-          // Chat đàm phán — UI triển khai sau.
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Đàm phán giá sẽ mở hộp thoại chat ở bước sau.'),
-            ),
+          if (listing == null) return;
+          
+          final user = auth.currentUser;
+          final convId = context.read<ChatProvider>().startConversationWithSeller(
+            listing: listing,
+            currentUserId: user?.id ?? 'buyer_me',
+            currentUserName: user?.fullName.trim().isNotEmpty == true
+                ? user!.fullName.trim()
+                : 'Người mua',
           );
+          context.push('/chat/detail/$convId');
         },
         onAddToCart: (selectedQuantity) async {
           final auth = context.read<AuthProvider>();
@@ -363,23 +484,76 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: const Icon(Icons.store, size: 16, color: AppColors.primary),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(seller,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.itemTitle.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary)),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(seller,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.itemTitle.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary)),
+                    ),
+                    if (listing?.province.isNotEmpty == true) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Text('•',
+                          style: AppTypography.caption
+                              .copyWith(color: AppColors.primary)),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(listing!.province.toUpperCase(),
+                          style: AppTypography.caption
+                              .copyWith(letterSpacing: -0.5)),
+                    ],
+                  ],
+                ),
               ),
-              if (listing?.province.isNotEmpty == true) ...[
-                const SizedBox(width: AppSpacing.xs),
-                Text('•',
-                    style: AppTypography.caption
-                        .copyWith(color: AppColors.primary)),
-                const SizedBox(width: AppSpacing.xs),
-                Text(listing!.province.toUpperCase(),
-                    style: AppTypography.caption
-                        .copyWith(letterSpacing: -0.5)),
-              ],
+              if (listing != null &&
+                  context.watch<AuthProvider>().currentUser?.id != listing.sellerId)
+                PressableScale(
+                  onTap: () {
+                    final auth = context.read<AuthProvider>();
+                    if (!auth.isAuthenticated) {
+                      goLoginRequired(
+                        context,
+                        from: AppRoutes.productOf(listing.id),
+                        reason: LoginReasons.chat,
+                      );
+                      return;
+                    }
+                    final user = auth.currentUser;
+                    final convId = context.read<ChatProvider>().startConversationWithSeller(
+                      listing: listing,
+                      currentUserId: user?.id ?? 'buyer_me',
+                      currentUserName: user?.fullName.trim().isNotEmpty == true
+                          ? user!.fullName.trim()
+                          : 'Người mua',
+                    );
+                    context.push('/chat/detail/$convId');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary10,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.chat_bubble_outline, size: 12, color: AppColors.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Chat',
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

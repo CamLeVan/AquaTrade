@@ -14,6 +14,7 @@ import '../../features/checkout/checkout_error_balance_screen.dart';
 import '../../features/checkout/checkout_error_system_screen.dart';
 import '../../features/checkout/checkout_success_screen.dart';
 import '../../features/dashboard/home_screen.dart';
+import '../../data/models/listing_model.dart';
 import '../../features/market/create_listing_screen.dart';
 import '../../features/market/market_screen.dart';
 import '../../features/market/product_detail_screen.dart';
@@ -27,6 +28,7 @@ import '../../features/wallet/topup_screen.dart';
 import '../../features/wallet/topup_success_screen.dart';
 import '../../features/wallet/wallet_screen.dart';
 import '../../features/chat/chat_screen.dart';
+import '../../features/chat/chat_detail_screen.dart';
 import '../../features/wallet/withdraw_screen.dart';
 import '../../features/wallet/withdraw_success_screen.dart';
 import '../../features/admin/admin_console_screen.dart';
@@ -136,6 +138,13 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
+        path: '/chat/detail/:conversationId',
+        builder: (context, state) {
+          final convId = state.pathParameters['conversationId'] ?? 'system_ai_assistant';
+          return ChatDetailScreen(conversationId: convId);
+        },
+      ),
+      GoRoute(
         path: '${AppRoutes.product}/:listingId',
         builder: (context, state) => ProductDetailScreen(
           listingId: state.pathParameters['listingId'],
@@ -147,7 +156,9 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.createListing,
-        builder: (context, state) => const CreateListingScreen(),
+        builder: (context, state) => CreateListingScreen(
+          existingListing: state.extra is ListingModel ? (state.extra as ListingModel) : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.login,

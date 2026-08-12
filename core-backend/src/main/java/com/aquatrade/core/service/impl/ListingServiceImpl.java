@@ -151,6 +151,9 @@ public class ListingServiceImpl implements ListingService {
                 ? entity.getImages().stream().map(com.aquatrade.core.domain.ListingImage::getImageUrl).collect(Collectors.toList())
                 : java.util.Collections.emptyList();
 
+        long purchaseCount = orderRepository.countOrdersByListingId(entity.getId());
+        long soldQuantity = orderRepository.sumQuantityByListingId(entity.getId());
+
         return ListingDto.builder()
                 .id(entity.getId().toString())
                 .title(entity.getTitle())
@@ -169,6 +172,8 @@ public class ListingServiceImpl implements ListingService {
                 .description(entity.getDescription())
                 .imageUrls(urls)
                 .createdAt(entity.getCreatedAt())
+                .purchaseCount((int) purchaseCount)
+                .soldQuantity((int) soldQuantity)
                 .build();
     }
 

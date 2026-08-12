@@ -1,6 +1,6 @@
 enum ListingCategory { CA, TOM, CUA, KHAC }
 
-enum ListingStatus { PENDING_REVIEW, AVAILABLE, SOLD, HIDDEN, REJECTED }
+enum ListingStatus { PENDING_REVIEW, AVAILABLE, SOLD, HIDDEN, REJECTED, DELETED }
 
 class ListingModel {
   final String id;
@@ -24,6 +24,8 @@ class ListingModel {
   final String description;
   final List<String> imageUrls;
   final DateTime createdAt;
+  final int purchaseCount;
+  final int soldQuantity;
 
   ListingModel({
     required this.id,
@@ -47,6 +49,8 @@ class ListingModel {
     required this.createdAt,
     this.description = '',
     this.imageUrls = const [],
+    this.purchaseCount = 0,
+    this.soldQuantity = 0,
   });
 
   static final _uuidPattern = RegExp(
@@ -91,6 +95,8 @@ class ListingModel {
       createdAt: json['createdAt'] != null 
           ? DateTime.parse(json['createdAt']) 
           : DateTime.now(),
+      purchaseCount: (json['purchaseCount'] as num?)?.toInt() ?? 0,
+      soldQuantity: (json['soldQuantity'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -117,6 +123,8 @@ class ListingModel {
       'description': description,
       'imageUrls': imageUrls,
       'createdAt': createdAt.toIso8601String(),
+      'purchaseCount': purchaseCount,
+      'soldQuantity': soldQuantity,
     };
   }
 }

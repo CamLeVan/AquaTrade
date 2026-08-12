@@ -90,12 +90,37 @@ class ListingProvider with ChangeNotifier {
   Future<ListingModel> updateListing(String id, ListingModel listing) async {
     try {
       final updated = await _repository.updateListing(id, listing);
+      
       final idx = _listings.indexWhere((element) => element.id == id);
       if (idx != -1) {
         _listings[idx] = updated;
       }
+      final sellerIdx = _sellerListings.indexWhere((element) => element.id == id);
+      if (sellerIdx != -1) {
+        _sellerListings[sellerIdx] = updated;
+      }
+      
+      // Đồng bộ làm tươi danh sách từ BE
+      await fetchListings();
+      await fetchSellerListings();
+
       notifyListeners();
       return updated;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    }
+  }
+
+  Future<void> deleteListing(String id) async {
+    try {
+      await _repository.deleteListing(id);
+      _listings.removeWhere((element) => element.id == id);
+      _sellerListings.removeWhere((element) => element.id == id);
+      _pendingListings.removeWhere((element) => element.id == id);
+      await fetchListings();
+      await fetchSellerListings();
+      notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();
       rethrow;

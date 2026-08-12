@@ -4,8 +4,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/app_smart_image.dart';
 
-/// Card sản phẩm nổi bật (scroll ngang) trên dashboard.
+/// Card sản phẩm nổi bật / bán chạy (scroll ngang) trên dashboard.
 class FeaturedProductCard extends StatelessWidget {
   const FeaturedProductCard({
     super.key,
@@ -15,6 +16,9 @@ class FeaturedProductCard extends StatelessWidget {
     this.assetPath,
     this.badgeIcon,
     this.badgeColor = AppColors.primary,
+    this.purchaseCount = 0,
+    this.soldQuantity = 0,
+    this.rank,
     this.onAdd,
     this.onTap,
   });
@@ -25,13 +29,16 @@ class FeaturedProductCard extends StatelessWidget {
   final String? assetPath;
   final IconData? badgeIcon;
   final Color badgeColor;
+  final int purchaseCount;
+  final int soldQuantity;
+  final int? rank;
   final VoidCallback? onAdd;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 192,
+      width: 200,
       child: AppCard(
         onTap: onTap,
         child: Column(
@@ -39,7 +46,7 @@ class FeaturedProductCard extends StatelessWidget {
           children: [
             _buildImage(),
             const SizedBox(height: AppSpacing.sm),
-            Text(name, style: AppTypography.itemTitle),
+            Text(name, style: AppTypography.itemTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpacing.xxs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -47,7 +54,11 @@ class FeaturedProductCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     price,
-                    style: AppTypography.caption.copyWith(fontSize: 12),
+                    style: AppTypography.caption.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -58,6 +69,33 @@ class FeaturedProductCard extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            // Badge số lượt mua
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.borderFaint),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.shopping_bag_outlined, size: 11, color: AppColors.textSecondary),
+                  const SizedBox(width: 3),
+                  Text(
+                    purchaseCount > 0 
+                        ? '$purchaseCount lượt mua'
+                        : (soldQuantity > 0 ? '$soldQuantity con đã bán' : 'Mới niêm yết'),
+                    style: AppTypography.caption.copyWith(
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -65,25 +103,65 @@ class FeaturedProductCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    final ImageProvider? img = assetPath != null
-        ? AssetImage(assetPath!)
-        : (imageUrl != null ? NetworkImage(imageUrl!) : null);
     return Container(
       height: 112,
       width: double.infinity,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.imagePlaceholder,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        image: img != null
-            ? DecorationImage(image: img, fit: BoxFit.cover)
-            : null,
       ),
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          if (img == null)
-            Center(
+          AppSmartImage(
+            imageUrl: imageUrl,
+            assetPath: assetPath,
+            width: double.infinity,
+            height: 112,
+            fit: BoxFit.cover,
+            placeholder: Center(
               child: Icon(badgeIcon ?? Icons.set_meal,
                   color: AppColors.primary30, size: 36),
+            ),
+          ),
+          // Top Rank Badge (TOP 1, TOP 2, TOP 3...)
+          if (rank != null)
+            Positioned(
+              left: 6,
+              top: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: rank == 1
+                      ? const LinearGradient(colors: [Color(0xFFFFB703), Color(0xFFFB8500)])
+                      : rank == 2
+                          ? const LinearGradient(colors: [Color(0xFF94A3B8), Color(0xFF64748B)])
+                          : rank == 3
+                              ? const LinearGradient(colors: [Color(0xFFD97706), Color(0xFFB45309)])
+                              : const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF0369A1)]),
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.local_fire_department, size: 10, color: Colors.white),
+                    const SizedBox(width: 2),
+                    Text(
+                      'TOP $rank',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           if (badgeIcon != null)
             Positioned(

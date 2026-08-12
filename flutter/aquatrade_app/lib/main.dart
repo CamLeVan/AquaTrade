@@ -29,6 +29,7 @@ import 'providers/ai_provider.dart';
 import 'providers/kyc_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/dashboard_provider.dart';
+import 'providers/chat_provider.dart';
 
 void main() {
   if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
@@ -64,6 +65,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => KycProvider(authRepository)),
         ChangeNotifierProvider(create: (_) => CartProvider(cartRepository)),
         ChangeNotifierProvider(create: (_) => DashboardProvider(sellerRepository)),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
       ],
       child: AquaTradeApp(authProvider: authProvider),
     ),

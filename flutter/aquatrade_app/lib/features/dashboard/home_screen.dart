@@ -25,10 +25,6 @@ import 'widgets/market_trend_chart.dart';
 import 'widgets/stat_card.dart';
 
 /// Trang chủ / Tổng quan (role-aware Buyer/Seller).
-///
-/// Phân biệt rõ:
-/// - [RoleProvider.showSellerDashboard] → bento/hero Seller (map tạm role == SELLER)
-/// - [RoleProvider.canSell] → KHÔNG dùng ở đây (rút tiền / gian hàng)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.userName = 'Gia Huy'});
 
@@ -58,7 +54,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  /// Wire BE; mọi lỗi → giữ mock UI (preview vẫn chạy khi chưa login / BE down).
   Future<void> _hydrate() async {
     if (!mounted || _hydrating) return;
     _hydrating = true;
@@ -76,15 +71,12 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _displayName = user.fullName.trim());
     }
 
-    // Listings + wallet độc lập — không chặn nhau.
     await Future.wait<void>([
       wallet.fetchWallet(),
       listings.fetchListings(),
     ]);
     if (!mounted) return;
 
-    // Seller stats chỉ khi Dashboard đang show seller view.
-    // KHÔNG dùng canSell ở đây.
     if (roles.showSellerDashboard && user != null && user.id.isNotEmpty) {
       await dashboard.fetchSellerStats(user.id);
     }
@@ -135,7 +127,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.watch<AuthProvider>();
     final isAuthenticated = auth.isAuthenticated;
     final fromAuth = auth.currentUser?.fullName.trim();
-    // Ưu tiên fullName từ AuthProvider (tránh shell giữ tên user cũ).
     final displayName = !isAuthenticated
         ? 'Khách'
         : (fromAuth != null && fromAuth.isNotEmpty)
@@ -270,23 +261,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFeatured(List<ListingModel> listings) {
     const dir = 'assets/images/dashboard';
-    final featured = listings.take(3).toList();
+    
+    // Sắp xếp các mặt hàng theo số lượt mua nhiều nhất (Top Best Sellers)
+    final sortedListings = List<ListingModel>.from(listings);
+    sortedListings.sort((a, b) {
+      final aScore = a.purchaseCount > 0 ? a.purchaseCount : a.soldQuantity;
+      final bScore = b.purchaseCount > 0 ? b.purchaseCount : b.soldQuantity;
+      if (bScore != aScore) {
+        return bScore.compareTo(aScore);
+      }
+      return b.createdAt.compareTo(a.createdAt);
+    });
+
+    final featured = sortedListings.take(6).toList();
 
     final items = featured.isNotEmpty
-        ? featured
-            .map(
-              (l) => _FeaturedItem(
-                name: l.title,
-                price: '${AppFormatters.formatCurrency(l.pricePerFish)} / con',
-                badgeIcon: l.aiVerified ? Icons.verified : Icons.water_drop,
-                badgeColor:
-                    l.aiVerified ? AppColors.primary : AppColors.tertiary,
-                imageUrl: l.thumbnailUrl.isNotEmpty ? l.thumbnailUrl : null,
-                assetPath: l.thumbnailUrl.isEmpty ? '$dir/tom_cop_xanh.jpg' : null,
-                listingId: l.id,
-              ),
-            )
-            .toList()
+        ? featured.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final l = entry.value;
+            final img = l.thumbnailUrl.isNotEmpty
+                ? l.thumbnailUrl
+                : (l.imageUrls.isNotEmpty ? l.imageUrls.first : null);
+            return _FeaturedItem(
+              name: l.title,
+              price: '${AppFormatters.formatCurrency(l.pricePerFish)} / con',
+              badgeIcon: l.aiVerified ? Icons.verified : Icons.water_drop,
+              badgeColor:
+                  l.aiVerified ? AppColors.primary : AppColors.tertiary,
+              imageUrl: img,
+              assetPath: img == null ? '$dir/tom_cop_xanh.jpg' : null,
+              listingId: l.id,
+              purchaseCount: l.purchaseCount,
+              soldQuantity: l.soldQuantity,
+              rank: idx + 1,
+            );
+          }).toList()
         : const [
             _FeaturedItem(
               name: 'Tôm Cọp Xanh',
@@ -294,6 +303,8 @@ class _HomeScreenState extends State<HomeScreen> {
               badgeIcon: Icons.water_drop,
               badgeColor: AppColors.primary,
               assetPath: '$dir/tom_cop_xanh.jpg',
+              purchaseCount: 142,
+              rank: 1,
             ),
             _FeaturedItem(
               name: 'Cá Xiêm Vàng',
@@ -301,6 +312,8 @@ class _HomeScreenState extends State<HomeScreen> {
               badgeIcon: Icons.set_meal,
               badgeColor: AppColors.tertiary,
               assetPath: '$dir/ca_xiem_vang.jpg',
+              purchaseCount: 98,
+              rank: 2,
             ),
             _FeaturedItem(
               name: 'Cá Hồi Cao Cấp',
@@ -308,6 +321,8 @@ class _HomeScreenState extends State<HomeScreen> {
               badgeIcon: Icons.inventory_2,
               badgeColor: AppColors.textTertiary,
               assetPath: '$dir/ca_hoi.jpg',
+              purchaseCount: 65,
+              rank: 3,
             ),
           ];
 
@@ -321,7 +336,13 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('SẢN PHẨM NỔI BẬT', style: AppTypography.sectionTitle),
+              Row(
+                children: [
+                  const Icon(Icons.local_fire_department, color: Color(0xFFFB8500), size: 20),
+                  const SizedBox(width: 4),
+                  Text('TOP BÁN CHẠY NHẤT', style: AppTypography.sectionTitle),
+                ],
+              ),
               GestureDetector(
                 onTap: () => context.go(AppRoutes.market),
                 child: Text(
@@ -337,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: 220,
+          height: 240,
           child: PageView.builder(
             controller: _productsController,
             padEnds: false,
@@ -359,7 +380,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     badgeColor: item.badgeColor,
                     assetPath: item.assetPath,
                     imageUrl: item.imageUrl,
-                    onAdd: () {},
+                    purchaseCount: item.purchaseCount,
+                    soldQuantity: item.soldQuantity,
+                    rank: item.rank,
+                    onAdd: () {
+                      final id = item.listingId;
+                      if (id != null && id.isNotEmpty) {
+                        context.push(AppRoutes.productOf(id));
+                      } else {
+                        context.push(AppRoutes.product);
+                      }
+                    },
                     onTap: () {
                       final id = item.listingId;
                       if (id != null && id.isNotEmpty) {
@@ -542,6 +573,9 @@ class _FeaturedItem {
     this.imageUrl,
     this.assetPath,
     this.listingId,
+    this.purchaseCount = 0,
+    this.soldQuantity = 0,
+    this.rank,
   });
 
   final String name;
@@ -551,4 +585,7 @@ class _FeaturedItem {
   final String? imageUrl;
   final String? assetPath;
   final String? listingId;
+  final int purchaseCount;
+  final int soldQuantity;
+  final int? rank;
 }

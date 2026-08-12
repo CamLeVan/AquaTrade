@@ -12,12 +12,14 @@ class AppBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.onScanTap,
+    this.chatBadgeCount = 0,
   });
 
   /// 0: Trang chủ, 1: Chợ, 2: Tin nhắn, 3: Tài khoản
   final int currentIndex;
   final ValueChanged<int> onTap;
   final VoidCallback? onScanTap;
+  final int chatBadgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +73,7 @@ class AppBottomNav extends StatelessWidget {
                   activeIcon: Icons.chat_bubble,
                   label: 'TIN NHẮN',
                   selected: currentIndex == 2,
+                  badgeCount: chatBadgeCount,
                   onTap: () => onTap(2),
                 ),
                 _NavItem(
@@ -103,6 +106,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
@@ -110,6 +114,7 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +126,32 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(selected ? activeIcon : icon, size: 22, color: color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(selected ? activeIcon : icon, size: 22, color: color),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -6,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: const BoxDecoration(
+                        color: AppColors.error,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               label,

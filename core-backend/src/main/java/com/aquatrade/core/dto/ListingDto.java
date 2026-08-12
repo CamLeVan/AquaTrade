@@ -32,6 +32,8 @@ public class ListingDto {
     private String description;
     private java.util.List<String> imageUrls;
     private LocalDateTime createdAt;
+    private Integer purchaseCount; // Số lượt mua
+    private Integer soldQuantity;  // Tổng số lượng con đã bán
 
     @Data
     @NoArgsConstructor

@@ -14,6 +14,7 @@ import '../../providers/listing_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_smart_image.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/auth_gate_view.dart';
@@ -23,10 +24,12 @@ import '../../core/router/app_routes.dart';
 import '../../core/constants/vietnam_provinces.dart';
 import '../../widgets/location_map_picker_modal.dart';
 
-/// Form đăng sản phẩm — field khớp BE `ListingDto.CreateListingRequest`
+/// Form đăng / chỉnh sửa sản phẩm — field khớp BE `ListingDto.CreateListingRequest`
 /// và mock web `AquaFront/.../Postings.jsx`.
 class CreateListingScreen extends StatefulWidget {
-  const CreateListingScreen({super.key});
+  const CreateListingScreen({super.key, this.existingListing});
+
+  final ListingModel? existingListing;
 
   @override
   State<CreateListingScreen> createState() => _CreateListingScreenState();
@@ -58,6 +61,24 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   static const _qtyChips = [10, 50, 100, 500, 1000];
 
   @override
+  void initState() {
+    super.initState();
+    final l = widget.existingListing;
+    if (l != null) {
+      _title.text = l.title;
+      _species.text = l.species;
+      _qty.text = '${l.availableQuantity > 0 ? l.availableQuantity : l.estimatedQuantity}';
+      _sizeMin.text = '${l.sizeMin}';
+      _sizeMax.text = '${l.sizeMax}';
+      _price.text = l.pricePerFish.toInt().toString();
+      _category = l.category;
+      if (VietnamProvinces.provinces.contains(l.province)) {
+        _selectedProvince = l.province;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _title.dispose();
     _species.dispose();
@@ -85,13 +106,14 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      String thumbnailUrl = '';
+      String thumbnailUrl = widget.existingListing?.thumbnailUrl ?? '';
       if (_imageBytes != null && _imageBytes!.isNotEmpty) {
         thumbnailUrl = 'data:image/png;base64,${base64Encode(_imageBytes!)}';
       }
 
+      final isEditing = widget.existingListing != null;
       final listing = ListingModel(
-        id: '',
+        id: widget.existingListing?.id ?? '',
         title: _title.text.trim(),
         species: _species.text.trim(),
         category: _category,
@@ -102,26 +124,33 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         estimatedQuantity: int.tryParse(_qty.text) ?? 10,
         availableQuantity: int.tryParse(_qty.text) ?? 10,
         thumbnailUrl: thumbnailUrl,
-        imageUrls: thumbnailUrl.isNotEmpty ? [thumbnailUrl] : [],
-        status: ListingStatus.PENDING_REVIEW,
-        sellerId: '',
-        sellerName: '',
-        aiVerified: false,
-        aiHealthScore: 90,
-        qualityLabel: 'TƯƠI SỐNG',
-        isFavorite: false,
-        createdAt: DateTime.now(),
+        imageUrls: thumbnailUrl.isNotEmpty ? [thumbnailUrl] : (widget.existingListing?.imageUrls ?? []),
+        status: widget.existingListing?.status ?? ListingStatus.PENDING_REVIEW,
+        sellerId: widget.existingListing?.sellerId ?? '',
+        sellerName: widget.existingListing?.sellerName ?? '',
+        aiVerified: widget.existingListing?.aiVerified ?? false,
+        aiHealthScore: widget.existingListing?.aiHealthScore ?? 90,
+        qualityLabel: widget.existingListing?.qualityLabel ?? 'TƯƠI SỐNG',
+        isFavorite: widget.existingListing?.isFavorite ?? false,
+        createdAt: widget.existingListing?.createdAt ?? DateTime.now(),
       );
 
-      await context.read<ListingProvider>().createListing(listing);
+      if (isEditing) {
+        await context.read<ListingProvider>().updateListing(listing.id, listing);
+      } else {
+        await context.read<ListingProvider>().createListing(listing);
+      }
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Đã đăng tin thành công! Tin đăng đang ở trạng thái CHỜ DUYỆT và sẽ hiển thị lên Chợ sau khi được Quản trị viên phê duyệt.',
+            isEditing
+                ? 'Đã cập nhật sản phẩm thành công!'
+                : 'Đã đăng tin thành công! Tin đăng đang ở trạng thái CHỜ DUYỆT và sẽ hiển thị lên Chợ sau khi được Quản trị viên phê duyệt.',
           ),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 4),
+          backgroundColor: isEditing ? AppColors.primary : Colors.orange,
+          duration: const Duration(seconds: 4),
         ),
       );
       if (Navigator.of(context).canPop()) {
@@ -132,7 +161,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi đăng bán: $e')),
+          SnackBar(content: Text('Lỗi: $e')),
         );
       }
     } finally {
@@ -157,10 +186,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
       );
     }
 
+    final isEditing = widget.existingListing != null;
     return Scaffold(
       backgroundColor: AppColors.surface,
       extendBodyBehindAppBar: true,
-      appBar: AppTopBar.subPage(title: 'Đăng sản phẩm'),
+      appBar: AppTopBar.subPage(title: isEditing ? 'Chỉnh sửa sản phẩm' : 'Đăng sản phẩm'),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -248,8 +278,10 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: _submitting ? 'Đang xử lý...' : 'Đăng bài ngay',
-              leadingIcon: _submitting ? Icons.sync : Icons.cloud_upload,
+              label: _submitting
+                  ? 'Đang xử lý...'
+                  : (isEditing ? 'Lưu thay đổi' : 'Đăng bài ngay'),
+              leadingIcon: _submitting ? Icons.sync : (isEditing ? Icons.check_circle_outline : Icons.cloud_upload),
               uppercase: true,
               onPressed: _submitting ? null : _submit,
             ),
@@ -290,6 +322,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
   }
 
   Widget _imagePicker() {
+    final existingUrl = widget.existingListing?.thumbnailUrl;
     return GestureDetector(
       onTap: _pickImage,
       child: Container(
@@ -301,29 +334,31 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
         ),
         clipBehavior: Clip.antiAlias,
-        child: _imageBytes == null
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.add_a_photo,
-                      size: 36, color: AppColors.primary),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'NHẤN ĐỂ TẢI ẢNH SẢN PHẨM',
-                    style: AppTypography.chip.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 0.8,
-                      color: AppColors.textPrimary,
-                    ),
+        child: _imageBytes != null
+            ? Image.memory(_imageBytes!, fit: BoxFit.cover)
+            : (existingUrl != null && existingUrl.isNotEmpty)
+                ? AppSmartImage(imageUrl: existingUrl, fit: BoxFit.cover)
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.add_a_photo,
+                          size: 36, color: AppColors.primary),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'NHẤN ĐỂ TẢI ẢNH SẢN PHẨM',
+                        style: AppTypography.chip.copyWith(
+                          fontSize: 11,
+                          letterSpacing: 0.8,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Chạm để chọn ảnh từ thư viện thiết bị',
+                        style: AppTypography.caption.copyWith(fontSize: 10),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'thumbnailUrl — AI nhận diện sau (mock)',
-                    style: AppTypography.caption.copyWith(fontSize: 10),
-                  ),
-                ],
-              )
-            : Image.memory(_imageBytes!, fit: BoxFit.cover),
       ),
     );
   }

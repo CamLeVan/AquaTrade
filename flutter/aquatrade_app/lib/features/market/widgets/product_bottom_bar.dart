@@ -113,9 +113,10 @@ class _ProductBottomBarState extends State<ProductBottomBar> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _compactButton(
-                  label: 'ĐÀM PHÁN',
+                  label: 'TRÒ CHUYỆN',
                   bg: AppColors.surfaceHigh,
                   fg: AppColors.textStrong,
+                  icon: Icons.chat_bubble_outline,
                   onTap: widget.onNegotiate,
                 ),
               ),

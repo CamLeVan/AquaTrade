@@ -868,6 +868,10 @@ class FishCounter:
                     callback_url = job_data.get('callbackUrl')
                     proof_id = job_data.get('proofId')
                     
+                    if callback_url:
+                        # Auto-remap localhost/127.0.0.1/old IP to Windows LAN IP
+                        callback_url = callback_url.replace("localhost:8080", "192.168.1.24:8080").replace("127.0.0.1:8080", "192.168.1.24:8080").replace("192.168.1.25:8080", "192.168.1.24:8080")
+                    
                     if callback_url and proof_id:
                         # Tính toán SHA-256 bảo mật chống gian lận
                         raw_data = f"{order_id}_{proof_id}_{self.final_count}_fish_healthy"

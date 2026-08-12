@@ -38,4 +38,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     BigDecimal sumTotalPlatformEscrow();
 
     boolean existsByListingId(UUID listingId);
+
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.listing.id = :listingId AND o.status != com.aquatrade.core.domain.enums.OrderStatus.CANCELLED")
+    long countOrdersByListingId(@Param("listingId") UUID listingId);
+
+    @Query("SELECT COALESCE(SUM(o.finalQuantity), 0) FROM Order o WHERE o.listing.id = :listingId AND o.status != com.aquatrade.core.domain.enums.OrderStatus.CANCELLED")
+    long sumQuantityByListingId(@Param("listingId") UUID listingId);
 }
