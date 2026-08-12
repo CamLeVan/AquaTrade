@@ -8,6 +8,7 @@ import '../services/remote/api_service.dart';
 class ChatRepository {
   final ApiService _apiService;
   StompClient? _stompClient;
+  final Map<String, Function(Map<String, dynamic>)> _activeSubscriptions = {};
 
   ChatRepository(this._apiService);
 
@@ -68,37 +69,45 @@ class ChatRepository {
     }
   }
 
-  /// Kết nối WebSocket STOMP thời gian thực qua Realtime Service (ws://192.168.1.24:8090/ws)
-  void subscribeRealtimeChat({
-    required String conversationId,
-    required Function(Map<String, dynamic> payload) onEventReceived,
-  }) {
-    disconnectWebSocket();
+  /// Khởi tạo và duy trì kết nối STOMP WebSocket thời gian thực liên tục không bị ngắt
+  void _ensureStompConnected(VoidCallback onConnectedCallback) {
+    if (_stompClient != null && _stompClient!.connected) {
+      onConnectedCallback();
+      return;
+    }
+
+    if (_stompClient != null) {
+      _stompClient?.activate();
+      return;
+    }
 
     const wsUrl = 'ws://192.168.1.24:8090/ws';
-    final topicDestination = '/topic/orders/$conversationId';
-
-    debugPrint('🚀 [ChatRepo STOMP] Đang kích hoạt kết nối WebSocket: $wsUrl | Destination: $topicDestination');
+    debugPrint('🚀 [ChatRepo STOMP] Đang kích hoạt kết nối WebSocket liên tục: $wsUrl');
 
     _stompClient = StompClient(
       config: StompConfig(
         url: wsUrl,
         onConnect: (StompFrame frame) {
-          debugPrint('✅ [ChatRepo STOMP] ĐÃ KẾT NỐI THÀNH CÔNG! Frame: ${frame.command}');
-          _stompClient?.subscribe(
-            destination: topicDestination,
-            callback: (StompFrame subFrame) {
-              debugPrint('📩 [ChatRepo STOMP] NHẬN FRAME MỚI từ $topicDestination: ${subFrame.body}');
-              if (subFrame.body != null) {
-                try {
-                  final jsonMap = jsonDecode(subFrame.body!) as Map<String, dynamic>;
-                  onEventReceived(jsonMap);
-                } catch (err) {
-                  debugPrint('❌ [ChatRepo STOMP] Lỗi decode JSON WebSocket: $err');
+          debugPrint('✅ [ChatRepo STOMP] KHỞI TẠO KẾT NỐI WEBSOCKET THÀNH CÔNG! Frame: ${frame.command}');
+          onConnectedCallback();
+
+          // Tái đăng ký tất cả các kênh chủ đề active
+          _activeSubscriptions.forEach((destination, callback) {
+            debugPrint('🔄 [ChatRepo STOMP] Subscribing lại kênh: $destination');
+            _stompClient?.subscribe(
+              destination: destination,
+              callback: (StompFrame subFrame) {
+                if (subFrame.body != null) {
+                  try {
+                    final jsonMap = jsonDecode(subFrame.body!) as Map<String, dynamic>;
+                    callback(jsonMap);
+                  } catch (err) {
+                    debugPrint('❌ [ChatRepo STOMP] Lỗi decode JSON WebSocket: $err');
+                  }
                 }
-              }
-            },
-          );
+              },
+            );
+          });
         },
         onWebSocketError: (dynamic error) => debugPrint('❌ [ChatRepo STOMP] LỖI WEBSOCKET ERROR: $error'),
         onDisconnect: (StompFrame frame) => debugPrint('⚠️ [ChatRepo STOMP] BỊ NGẮT KẾT NỐI DISCONNECTED'),
@@ -109,7 +118,34 @@ class ChatRepository {
     _stompClient?.activate();
   }
 
-  /// Gửi tin nhắn trực tiếp qua STOMP WebSocket kênh /topic/orders/$conversationId
+  /// Đăng ký kênh WebSocket STOMP
+  void subscribeRealtimeChat({
+    required String conversationId,
+    required Function(Map<String, dynamic> payload) onEventReceived,
+  }) {
+    final destination = '/topic/orders/$conversationId';
+    _activeSubscriptions[destination] = onEventReceived;
+
+    _ensureStompConnected(() {
+      debugPrint('📌 [ChatRepo STOMP] Đăng ký kênh STOMP: $destination');
+      _stompClient?.subscribe(
+        destination: destination,
+        callback: (StompFrame subFrame) {
+          debugPrint('📩 [ChatRepo STOMP] NHẬN FRAME MỚI từ $destination: ${subFrame.body}');
+          if (subFrame.body != null) {
+            try {
+              final jsonMap = jsonDecode(subFrame.body!) as Map<String, dynamic>;
+              onEventReceived(jsonMap);
+            } catch (err) {
+              debugPrint('❌ [ChatRepo STOMP] Lỗi decode JSON WebSocket: $err');
+            }
+          }
+        },
+      );
+    });
+  }
+
+  /// Gửi tin nhắn trực tiếp qua STOMP WebSocket
   void sendStompMessage({
     required String conversationId,
     required String content,
@@ -117,14 +153,12 @@ class ChatRepository {
     required String senderName,
   }) {
     final topicDestination = '/topic/orders/$conversationId';
-    final isConnected = _stompClient != null && _stompClient!.connected;
 
-    debugPrint('📡 [ChatRepo STOMP] Yêu cầu gửi STOMP message | Connected: $isConnected | Destination: $topicDestination');
-
-    if (isConnected) {
+    _ensureStompConnected(() {
       final payloadMap = {
         'eventType': 'CHAT_MESSAGE_CREATED',
         'payload': {
+          'conversationId': conversationId,
           'senderId': senderId,
           'senderName': senderName,
           'content': content,
@@ -133,36 +167,22 @@ class ChatRepository {
         }
       };
       final jsonBody = jsonEncode(payloadMap);
-      debugPrint('📤 [ChatRepo STOMP] Đang BẮN STOMP payload: $jsonBody');
+      debugPrint('📤 [ChatRepo STOMP] Đang BẮN STOMP tới $topicDestination và /topic/orders/global_chat: $jsonBody');
+
       _stompClient!.send(
         destination: topicDestination,
         body: jsonBody,
       );
       _stompClient!.send(
         destination: '/topic/orders/global_chat',
-        body: jsonEncode({
-          'eventType': 'CHAT_MESSAGE_CREATED',
-          'payload': {
-            'conversationId': conversationId,
-            'senderId': senderId,
-            'senderName': senderName,
-            'content': content,
-            'messageType': 'CHAT',
-            'timestamp': DateTime.now().toIso8601String(),
-          }
-        }),
+        body: jsonBody,
       );
-      debugPrint('✅ [ChatRepo STOMP] Bắn STOMP thành công tới $topicDestination và /topic/orders/global_chat!');
-    } else {
-      debugPrint('⚠️ [ChatRepo STOMP] BỎ QUA GỬI STOMP vì Socket chưa kết nối (connected=false)!');
-    }
+      debugPrint('✅ [ChatRepo STOMP] Bắn STOMP thành công!');
+    });
   }
 
   void disconnectWebSocket() {
-    if (_stompClient != null) {
-      debugPrint('⏹️ [ChatRepo STOMP] Tắt kết nối WebSocket hiện tại.');
-      _stompClient?.deactivate();
-      _stompClient = null;
-    }
+    // Không ngắt WebSocket hoàn toàn để giữ kết nối liên tục giữa các màn hình
+    debugPrint('ℹ️ [ChatRepo STOMP] Giữ nguyên WebSocket kết nối liên tục.');
   }
 }
