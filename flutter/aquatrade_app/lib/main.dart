@@ -20,6 +20,8 @@ import 'data/repositories/post_repository.dart';
 import 'data/repositories/cart_repository.dart';
 import 'data/repositories/seller_repository.dart';
 
+import 'data/repositories/chat_repository.dart';
+
 import 'providers/listing_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/order_provider.dart';
@@ -47,6 +49,7 @@ void main() {
   final postRepository = PostRepository(apiService, localService);
   final cartRepository = CartRepository();
   final sellerRepository = SellerRepository(apiService);
+  final chatRepository = ChatRepository(apiService);
 
   final authProvider = AuthProvider(authRepository);
   // 401 / refresh fail → AuthProvider unauthenticated → GoRouter redirect.
@@ -65,7 +68,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => KycProvider(authRepository)),
         ChangeNotifierProvider(create: (_) => CartProvider(cartRepository)),
         ChangeNotifierProvider(create: (_) => DashboardProvider(sellerRepository)),
-        ChangeNotifierProvider(create: (_) => ChatProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider(repository: chatRepository)),
       ],
       child: AquaTradeApp(authProvider: authProvider),
     ),

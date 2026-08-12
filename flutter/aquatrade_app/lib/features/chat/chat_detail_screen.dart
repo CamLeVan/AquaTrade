@@ -34,13 +34,29 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ChatProvider>().markAsRead(widget.conversationId);
+      final chatProvider = context.read<ChatProvider>();
+      chatProvider.markAsRead(widget.conversationId);
+
+      final auth = context.read<AuthProvider>();
+      final userId = auth.currentUser?.id ?? 'user';
+
+      final convs = chatProvider.conversations;
+      final idx = convs.indexWhere((c) => c.id == widget.conversationId);
+      final orderId = idx != -1 ? convs[idx].listingId : null;
+
+      chatProvider.subscribeRealtimeRoom(
+        conversationId: widget.conversationId,
+        orderId: orderId,
+        currentUserId: userId,
+      );
+
       _scrollToBottom();
     });
   }
 
   @override
   void dispose() {
+    context.read<ChatProvider>().leaveRealtimeRoom();
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();

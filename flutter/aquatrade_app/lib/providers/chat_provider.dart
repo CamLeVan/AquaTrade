@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/models/chat_model.dart';
 import '../data/models/listing_model.dart';
 
+import '../data/repositories/chat_repository.dart';
+
 class ChatNotification {
   final String title;
   final String message;
@@ -18,6 +20,12 @@ class ChatNotification {
 }
 
 class ChatProvider extends ChangeNotifier {
+  ChatRepository? _chatRepository;
+
+  void updateRepository(ChatRepository repo) {
+    _chatRepository = repo;
+  }
+
   // Danh sách các cuộc trò chuyện
   final Map<String, List<ChatMessageItem>> _messagesByConversation = {};
   final List<ChatConversation> _conversations = [];
@@ -31,7 +39,7 @@ class ChatProvider extends ChangeNotifier {
   int get totalUnreadCount =>
       _conversations.fold(0, (sum, item) => sum + item.unreadCount);
 
-  ChatProvider() {
+  ChatProvider({ChatRepository? repository}) : _chatRepository = repository {
     _initSampleData();
   }
 
@@ -186,8 +194,84 @@ class ChatProvider extends ChangeNotifier {
 
     notifyListeners();
 
-    // Xử lý Phản hồi tự động hoặc Thông báo
-    _handleAutoReplyAndNotification(conversationId, text, senderName, isSeller);
+    // Nếu có orderId thực tế ➔ Gửi API tới Backend Java
+    final targetConv = convIndex != -1 ? _conversations[0] : null;
+
+    if (_chatRepository != null && targetConv?.listingId != null && targetConv!.listingId!.isNotEmpty) {
+      _chatRepository!.sendMessageApi(
+        orderId: targetConv.listingId!,
+        content: text,
+      );
+    } else {
+      // Giả lập fallback nếu không có backend
+      _handleAutoReplyAndNotification(conversationId, text, senderName, isSeller);
+    }
+  }
+
+  /// Đăng ký lắng nghe tin nhắn Realtime qua WebSocket STOMP & Tải lịch sử chat từ Server
+  void subscribeRealtimeRoom({
+    required String conversationId,
+    required String? orderId,
+    required String currentUserId,
+  }) async {
+    if (_chatRepository == null || orderId == null || orderId.isEmpty) return;
+
+    // Tải lịch sử chat cũ từ PostgreSQL qua REST API
+    final history = await _chatRepository!.getChatHistory(orderId);
+    if (history.isNotEmpty) {
+      _messagesByConversation[conversationId] = history.map((m) {
+        return ChatMessageItem(
+          id: m.id,
+          senderId: m.senderId,
+          senderName: m.senderName,
+          content: m.content,
+          isMe: m.senderId == currentUserId,
+          timestamp: m.timestamp,
+        );
+      }).toList();
+      notifyListeners();
+    }
+
+    // Lắng nghe các tin nhắn phát ra từ thiết bị khác (Android ↔ iOS) qua WebSocket
+    _chatRepository!.subscribeRealtimeChat(
+      orderId: orderId,
+      onEventReceived: (payload) {
+        if (payload['eventType'] == 'CHAT_MESSAGE_CREATED') {
+          final data = payload['payload'] as Map<String, dynamic>? ?? {};
+          final senderId = data['senderId']?.toString() ?? '';
+          if (senderId == currentUserId) return; // Không lặp lại tin chính mình
+
+          final content = data['content']?.toString() ?? '';
+          final senderName = data['senderName']?.toString() ?? 'Đối tác';
+          final newMsg = ChatMessageItem(
+            id: 'ws_${DateTime.now().millisecondsSinceEpoch}',
+            senderId: senderId,
+            senderName: senderName,
+            content: content,
+            isMe: false,
+            timestamp: DateTime.now(),
+          );
+
+          if (!_messagesByConversation.containsKey(conversationId)) {
+            _messagesByConversation[conversationId] = [];
+          }
+          _messagesByConversation[conversationId]!.add(newMsg);
+
+          _latestNotification = ChatNotification(
+            title: '💬 $senderName',
+            message: content,
+            conversationId: conversationId,
+            time: DateTime.now(),
+          );
+
+          notifyListeners();
+        }
+      },
+    );
+  }
+
+  void leaveRealtimeRoom() {
+    _chatRepository?.disconnectWebSocket();
   }
 
   void _handleAutoReplyAndNotification(
