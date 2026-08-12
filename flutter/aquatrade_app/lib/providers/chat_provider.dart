@@ -218,7 +218,7 @@ class ChatProvider extends ChangeNotifier {
     }
     _messagesByConversation[conversationId]!.add(newMsg);
 
-    // Cập nhật Conversation
+    // Cập nhật hoặc tạo mới Conversation trong danh sách hiển thị
     final convIndex = _conversations.indexWhere((c) => c.id == conversationId);
     if (convIndex != -1) {
       final conv = _conversations[convIndex];
@@ -235,10 +235,25 @@ class ChatProvider extends ChangeNotifier {
           lastUpdated: DateTime.now(),
           unreadCount: 0,
           listingId: conv.listingId,
-          listingTitle: conv.listingTitle,
-          listingPrice: conv.listingPrice,
+          listingTitle: conv.listingTitle ?? productTitle,
+          listingPrice: conv.listingPrice ?? productPrice,
           listingThumbnail: conv.listingThumbnail,
           type: conv.type,
+        ),
+      );
+    } else {
+      _conversations.insert(
+        0,
+        ChatConversation(
+          id: conversationId,
+          partnerId: isSeller ? 'buyer_partner' : 'seller_partner',
+          partnerName: isSeller ? 'Khách mua' : 'Người bán Thủy sản',
+          lastMessage: text,
+          lastUpdated: DateTime.now(),
+          unreadCount: 0,
+          listingTitle: productTitle,
+          listingPrice: productPrice,
+          type: ChatType.directSeller,
         ),
       );
     }
