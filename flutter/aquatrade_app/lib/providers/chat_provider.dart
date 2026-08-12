@@ -266,7 +266,9 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
-  /// Đăng ký lắng nghe tin nhắn Realtime qua WebSocket STOMP & Tải lịch sử chat từ Server
+  Timer? _pollingTimer;
+
+  /// Đăng ký lắng nghe tin nhắn Realtime qua WebSocket STOMP & Tải lịch sử chat từ Server + Polling fallback
   void subscribeRealtimeRoom({
     required String conversationId,
     required String? orderId,
@@ -274,23 +276,10 @@ class ChatProvider extends ChangeNotifier {
   }) async {
     if (_chatRepository == null || orderId == null || orderId.isEmpty) return;
 
-    // Tải lịch sử chat cũ từ PostgreSQL qua REST API
-    final history = await _chatRepository!.getChatHistory(orderId);
-    if (history.isNotEmpty) {
-      _messagesByConversation[conversationId] = history.map((m) {
-        return ChatMessageItem(
-          id: m.id,
-          senderId: m.senderId,
-          senderName: m.senderName,
-          content: m.content,
-          isMe: m.senderId == currentUserId,
-          timestamp: m.timestamp,
-        );
-      }).toList();
-      notifyListeners();
-    }
+    // 1. Tải lịch sử chat ban đầu từ Backend PostgreSQL
+    _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
 
-    // Lắng nghe các tin nhắn phát ra từ thiết bị khác (Android ↔ iOS) qua WebSocket
+    // 2. Lắng nghe qua WebSocket STOMP thời gian thực
     _chatRepository!.subscribeRealtimeChat(
       orderId: orderId,
       onEventReceived: (payload) {
@@ -313,7 +302,12 @@ class ChatProvider extends ChangeNotifier {
           if (!_messagesByConversation.containsKey(conversationId)) {
             _messagesByConversation[conversationId] = [];
           }
-          _messagesByConversation[conversationId]!.add(newMsg);
+          final exists = _messagesByConversation[conversationId]!.any(
+            (m) => m.content == content && m.senderId == senderId && (m.timestamp.difference(newMsg.timestamp).inSeconds.abs() < 5),
+          );
+          if (!exists) {
+            _messagesByConversation[conversationId]!.add(newMsg);
+          }
 
           _latestNotification = ChatNotification(
             title: '💬 $senderName',
@@ -326,9 +320,40 @@ class ChatProvider extends ChangeNotifier {
         }
       },
     );
+
+    // 3. Fallback Polling mỗi 2.5 giây đảm bảo tin nhắn không bao giờ bị miss
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
+      _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
+    });
+  }
+
+  Future<void> _fetchAndUpdateMessages(String conversationId, String orderId, String currentUserId) async {
+    if (_chatRepository == null) return;
+    final history = await _chatRepository!.getChatHistory(orderId);
+    if (history.isNotEmpty) {
+      final currentList = _messagesByConversation[conversationId] ?? [];
+      final isDifferent = currentList.length != history.length;
+      
+      if (isDifferent) {
+        _messagesByConversation[conversationId] = history.map((m) {
+          return ChatMessageItem(
+            id: m.id,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            content: m.content,
+            isMe: m.senderId == currentUserId,
+            timestamp: m.timestamp,
+          );
+        }).toList();
+        notifyListeners();
+      }
+    }
   }
 
   void leaveRealtimeRoom() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
     _chatRepository?.disconnectWebSocket();
   }
 

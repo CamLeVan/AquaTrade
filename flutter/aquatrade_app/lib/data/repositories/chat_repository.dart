@@ -79,7 +79,7 @@ class ChatRepository {
         onConnect: (StompFrame frame) {
           debugPrint('✅ Flutter STOMP WebSocket đã kết nối thành công!');
           _stompClient?.subscribe(
-            destination: '/topic/orders/$orderId/chat',
+            destination: '/topic/orders/$orderId',
             callback: (StompFrame subFrame) {
               if (subFrame.body != null) {
                 try {
