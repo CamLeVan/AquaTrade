@@ -31,12 +31,10 @@ void main() {
   });
 
   late MockApiService mockApi;
-  late MockLocalService mockLocal;
   late WalletRepository walletRepo;
 
   setUp(() {
     mockApi = MockApiService();
-    mockLocal = MockLocalService();
     walletRepo = WalletRepository(mockApi);
   });
 

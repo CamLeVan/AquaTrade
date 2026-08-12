@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/theme/app_typography.dart';
 import '../../data/models/listing_model.dart';
 import '../../data/models/order_model.dart';
 import '../../providers/auth_provider.dart';

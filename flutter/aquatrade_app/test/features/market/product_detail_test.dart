@@ -12,7 +12,6 @@ import 'package:aquatrade_app/data/services/remote/api_service.dart';
 import 'package:aquatrade_app/data/services/local/local_service.dart';
 import 'package:aquatrade_app/providers/listing_provider.dart';
 import 'package:aquatrade_app/providers/cart_provider.dart';
-import 'package:aquatrade_app/data/models/listing_model.dart';
 
 class MockApiService extends Mock implements ApiService {}
 class MockLocalService extends Mock implements LocalService {}
