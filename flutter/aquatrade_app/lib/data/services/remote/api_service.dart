@@ -14,7 +14,7 @@ class ApiException implements Exception {
 
 String _defaultApiBaseUrl() {
   if (kIsWeb) return 'http://localhost:8080/api/v1';
-  return 'http://192.168.1.24:8080/api/v1';
+  return 'http://172.26.45.51:8080/api/v1';
 }
 
 class ApiService {

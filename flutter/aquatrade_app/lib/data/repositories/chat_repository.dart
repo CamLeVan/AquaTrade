@@ -81,7 +81,7 @@ class ChatRepository {
       return;
     }
 
-    const wsUrl = 'ws://192.168.1.24:8090/ws';
+    const wsUrl = 'ws://172.26.45.51:8090/ws';
     debugPrint('🚀 [ChatRepo STOMP] Đang kích hoạt kết nối WebSocket liên tục: $wsUrl');
 
     _stompClient = StompClient(
