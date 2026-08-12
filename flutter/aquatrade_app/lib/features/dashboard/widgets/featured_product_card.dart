@@ -103,80 +103,78 @@ class FeaturedProductCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    return Container(
-      height: 112,
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      child: Container(
+        height: 112,
+        width: double.infinity,
         color: AppColors.imagePlaceholder,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AppSmartImage(
-            imageUrl: imageUrl,
-            assetPath: assetPath,
-            width: double.infinity,
-            height: 112,
-            fit: BoxFit.cover,
-            placeholder: Center(
-              child: Icon(badgeIcon ?? Icons.set_meal,
-                  color: AppColors.primary30, size: 36),
-            ),
-          ),
-          // Top Rank Badge (TOP 1, TOP 2, TOP 3...)
-          if (rank != null)
-            Positioned(
-              left: 6,
-              top: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: rank == 1
-                      ? const LinearGradient(colors: [Color(0xFFFFB703), Color(0xFFFB8500)])
-                      : rank == 2
-                          ? const LinearGradient(colors: [Color(0xFF94A3B8), Color(0xFF64748B)])
-                          : rank == 3
-                              ? const LinearGradient(colors: [Color(0xFFD97706), Color(0xFFB45309)])
-                              : const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF0369A1)]),
-                  borderRadius: BorderRadius.circular(4),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
-                  ],
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AppSmartImage(
+                imageUrl: imageUrl,
+                assetPath: assetPath,
+                fit: BoxFit.cover,
+                placeholder: Center(
+                  child: Icon(badgeIcon ?? Icons.set_meal,
+                      color: AppColors.primary30, size: 36),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.local_fire_department, size: 10, color: Colors.white),
-                    const SizedBox(width: 2),
-                    Text(
-                      'TOP $rank',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
+              ),
+            ),
+            // Top Rank Badge (TOP 1, TOP 2, TOP 3...)
+            if (rank != null)
+              Positioned(
+                left: 6,
+                top: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: rank == 1
+                        ? const LinearGradient(colors: [Color(0xFFFFB703), Color(0xFFFB8500)])
+                        : rank == 2
+                            ? const LinearGradient(colors: [Color(0xFF94A3B8), Color(0xFF64748B)])
+                            : rank == 3
+                                ? const LinearGradient(colors: [Color(0xFFD97706), Color(0xFFB45309)])
+                                : const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF0369A1)]),
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.local_fire_department, size: 10, color: Colors.white),
+                      const SizedBox(width: 2),
+                      Text(
+                        'TOP $rank',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          if (badgeIcon != null)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: AppColors.card.withValues(alpha: 0.9),
-                  shape: BoxShape.circle,
+            if (badgeIcon != null)
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: AppColors.card.withValues(alpha: 0.9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(badgeIcon, size: 14, color: badgeColor),
                 ),
-                child: Icon(badgeIcon, size: 14, color: badgeColor),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

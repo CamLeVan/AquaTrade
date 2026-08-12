@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from '../layout/AdminLayout';
 import Footer from '../../../components/layout/Footer';
 import api from '../../../services/api';
+import { getSafeImageUrl, handleImageError } from '../../../utils/imageUtils';
 
 const Inventory = () => {
     const [listings, setListings] = useState([]);
@@ -214,7 +215,7 @@ const Inventory = () => {
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
                                                     {listing.thumbnailUrl ? (
-                                                        <img alt={listing.title} className="w-full h-full object-cover" src={listing.thumbnailUrl}/>
+                                                        <img alt={listing.title} className="w-full h-full object-cover" src={getSafeImageUrl(listing.thumbnailUrl)} onError={handleImageError}/>
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
                                                             <span className="material-icons-outlined">image</span>
@@ -339,7 +340,7 @@ const Inventory = () => {
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
                         <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                             <div className="relative h-48 bg-slate-100">
-                                <img src={selectedListing.thumbnailUrl || 'https://via.placeholder.com/600x400'} alt="" className="w-full h-full object-cover" />
+                                <img src={getSafeImageUrl(selectedListing.thumbnailUrl)} onError={handleImageError} alt="" className="w-full h-full object-cover" />
                                 <button 
                                     onClick={() => setSelectedListing(null)}
                                     className="absolute top-4 right-4 w-8 h-8 bg-black/20 hover:bg-black/40 backdrop-blur-md rounded-full text-white flex items-center justify-center"

@@ -5,6 +5,7 @@ import api from '../../services/api';
 import realtimeClient from '../../services/realtimeClient';
 import { notify } from '../../utils/toast';
 import { uploadVideoToCloudinary } from '../../utils/cloudinaryUpload';
+import { getSafeImageUrl, handleImageError } from '../../utils/imageUtils';
 
 const ORDER_REFRESH_EVENT_TYPES = new Set([
     'ORDER_STATUS_CHANGED',
@@ -887,7 +888,7 @@ const AdminDashboard = () => {
                                                 className="flex gap-4 items-center p-3 rounded-xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer group"
                                                 onClick={() => setSelectedListing(item)}
                                             >
-                                                <img src={item.imageUrl || 'https://via.placeholder.com/100'} alt="" className="w-10 h-10 rounded-lg object-cover border border-slate-100" />
+                                                <img src={getSafeImageUrl(item.imageUrl || item.thumbnailUrl)} onError={handleImageError} alt="" className="w-10 h-10 rounded-lg object-cover border border-slate-100" />
                                                 <div className="flex-1 min-w-0">
                                                     <p className="text-sm font-bold text-slate-800 truncate group-hover:text-cyan-600 transition-colors">{item?.title}</p>
                                                     <p className="text-[10px] text-[#13ecc8] font-bold uppercase">Price: {(item?.price || 0).toLocaleString()}đ</p>
@@ -1011,7 +1012,7 @@ const AdminDashboard = () => {
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
                         <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                             <div className="relative h-64 bg-slate-100">
-                                <img src={selectedListing.imageUrl || 'https://via.placeholder.com/600x400'} alt="" className="w-full h-full object-cover" />
+                                <img src={getSafeImageUrl(selectedListing.imageUrl || selectedListing.thumbnailUrl)} onError={handleImageError} alt="" className="w-full h-full object-cover" />
                                 <button
                                     onClick={() => setSelectedListing(null)}
                                     className="absolute top-4 right-4 w-10 h-10 bg-black/20 hover:bg-black/40 backdrop-blur-md rounded-full text-white flex items-center justify-center transition-all"

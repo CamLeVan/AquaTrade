@@ -3,6 +3,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
 import api from '../../services/api';
 import { notify } from '../../utils/toast';
+import { getSafeImageUrl, handleImageError } from '../../utils/imageUtils';
 
 const ProductDetails = () => {
     const [searchParams] = useSearchParams();
@@ -93,7 +94,8 @@ const ProductDetails = () => {
                                 <img
                                     alt={product.title}
                                     className="w-full h-full object-cover"
-                                    src={product.thumbnailUrl || "https://muoibienseafood.com/wp-content/uploads/2024/11/Phan-biet-tom-the-va-tom-su.jpg.webp"}
+                                    src={getSafeImageUrl(product.thumbnailUrl || (product.images && product.images[0]))}
+                                    onError={handleImageError}
                                 />
                                 <div className="absolute bottom-4 left-4 flex flex-wrap gap-2">
                                     <span className="bg-black/60 backdrop-blur-md text-white text-[10px] px-3 py-1.5 rounded-full font-bold tracking-widest uppercase flex items-center gap-2">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
 import api from '../../services/api';
+import { getSafeImageUrl, handleImageError } from '../../utils/imageUtils';
 
 const Marketplace = () => {
     const [listings, setListings] = useState([]);
@@ -62,7 +63,8 @@ const Marketplace = () => {
                                         <img 
                                             alt={item.title} 
                                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" 
-                                            src={item.thumbnailUrl || 'https://muoibienseafood.com/wp-content/uploads/2024/11/Phan-biet-tom-the-va-tom-su.jpg.webp'}
+                                            src={getSafeImageUrl(item.thumbnailUrl)}
+                                            onError={handleImageError}
                                         />
                                         {item.aiVerified && (
                                             <div className="absolute top-3 left-3 bg-teal-500 text-white text-[10px] font-black px-2 py-1 rounded shadow-lg uppercase z-20">AI Verified</div>

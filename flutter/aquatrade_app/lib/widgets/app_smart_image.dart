@@ -28,7 +28,7 @@ class AppSmartImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = imageUrl?.trim();
+    final url = _resolveUrl(imageUrl);
     final asset = assetPath?.trim();
 
     if (url != null && url.isNotEmpty) {
@@ -85,21 +85,35 @@ class AppSmartImage extends StatelessWidget {
     return _buildPlaceholder();
   }
 
+  String? _resolveUrl(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.contains('via.placeholder.com')) return null;
+    return trimmed;
+  }
+
   Widget _buildPlaceholder() {
-    return placeholder ??
-        ColoredBox(
-          color: AppColors.imagePlaceholder,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: const Center(
-              child: Icon(
-                Icons.set_meal,
-                size: 32,
-                color: AppColors.primary30,
-              ),
+    if (placeholder != null) return placeholder!;
+
+    return Image.network(
+      'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?w=800&auto=format&fit=crop&q=80',
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (_, __, ___) => ColoredBox(
+        color: AppColors.imagePlaceholder,
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: const Center(
+            child: Icon(
+              Icons.set_meal,
+              size: 32,
+              color: AppColors.primary30,
             ),
           ),
-        );
+        ),
+      ),
+    );
   }
 }

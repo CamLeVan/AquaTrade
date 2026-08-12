@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { getSafeImageUrl, handleImageError } from '../../utils/imageUtils';
 
 const FeaturedProducts = () => {
     const [products, setProducts] = useState([]);
@@ -52,7 +53,8 @@ const FeaturedProducts = () => {
                             <img 
                                 alt={product.title} 
                                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
-                                src={product.thumbnailUrl || "https://images.unsplash.com/photo-1553659971-f01207815844?auto=format&fit=crop&q=80&w=400"}
+                                src={getSafeImageUrl(product.thumbnailUrl)}
+                                onError={handleImageError}
                             />
                             <span className="absolute top-2 right-2 bg-primary/90 text-[10px] font-bold px-2 py-1 rounded-md text-slate-900">
                                 {product.aiHealthScore ? `${product.aiHealthScore}% Health` : '95% Health'}
