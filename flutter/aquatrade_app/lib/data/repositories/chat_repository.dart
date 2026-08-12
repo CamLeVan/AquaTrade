@@ -66,7 +66,7 @@ class ChatRepository {
 
   /// Kết nối WebSocket STOMP thời gian thực qua Realtime Service (ws://192.168.1.24:8090/ws)
   void subscribeRealtimeChat({
-    required String orderId,
+    required String conversationId,
     required Function(Map<String, dynamic> payload) onEventReceived,
   }) {
     disconnectWebSocket();
@@ -77,9 +77,9 @@ class ChatRepository {
       config: StompConfig(
         url: wsUrl,
         onConnect: (StompFrame frame) {
-          debugPrint('✅ Flutter STOMP WebSocket đã kết nối thành công!');
+          debugPrint('✅ Flutter STOMP WebSocket đã kết nối phòng: $conversationId!');
           _stompClient?.subscribe(
-            destination: '/topic/orders/$orderId',
+            destination: '/topic/orders/$conversationId',
             callback: (StompFrame subFrame) {
               if (subFrame.body != null) {
                 try {
@@ -100,21 +100,25 @@ class ChatRepository {
     _stompClient?.activate();
   }
 
-  /// Gửi tin nhắn trực tiếp qua STOMP WebSocket kênh /app/chat/{orderId}/send
+  /// Gửi tin nhắn trực tiếp qua STOMP WebSocket kênh /topic/orders/$conversationId
   void sendStompMessage({
-    required String orderId,
+    required String conversationId,
     required String content,
     required String senderId,
     required String senderName,
   }) {
     if (_stompClient != null && _stompClient!.connected) {
       _stompClient!.send(
-        destination: '/app/chat/$orderId/send',
+        destination: '/topic/orders/$conversationId',
         body: jsonEncode({
-          'senderId': senderId,
-          'senderName': senderName,
-          'content': content,
-          'messageType': 'CHAT',
+          'eventType': 'CHAT_MESSAGE_CREATED',
+          'payload': {
+            'senderId': senderId,
+            'senderName': senderName,
+            'content': content,
+            'messageType': 'CHAT',
+            'timestamp': DateTime.now().toIso8601String(),
+          }
         }),
       );
     }

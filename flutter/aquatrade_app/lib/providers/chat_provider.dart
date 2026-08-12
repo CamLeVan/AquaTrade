@@ -245,7 +245,17 @@ class ChatProvider extends ChangeNotifier {
 
     notifyListeners();
 
-    // Nếu có orderId thực tế ➔ Gửi API tới Backend Java
+    // 1. Luôn phát sóng tin nhắn qua STOMP WebSocket theo conversationId để các thiết bị cùng phòng nhận được tức thì
+    if (_chatRepository != null) {
+      _chatRepository!.sendStompMessage(
+        conversationId: conversationId,
+        content: text,
+        senderId: senderId,
+        senderName: senderName,
+      );
+    }
+
+    // 2. Nếu có orderId thực tế trong DB ➔ Gửi lưu trữ lâu dài vào PostgreSQL
     final targetConv = convIndex != -1 ? _conversations[0] : null;
     final effectiveOrderId = targetConv?.orderId ?? (targetConv?.listingId != null && targetConv!.listingId!.length > 20 ? targetConv.listingId : null);
 
@@ -254,34 +264,36 @@ class ChatProvider extends ChangeNotifier {
         orderId: effectiveOrderId,
         content: text,
       );
-      _chatRepository!.sendStompMessage(
-        orderId: effectiveOrderId,
-        content: text,
-        senderId: senderId,
-        senderName: senderName,
-      );
-    } else {
-      // Giả lập fallback nếu không phải đơn hàng thực tế
+    }
+
+    // 3. Chỉ kích hoạt Bot tự động nếu là Chat với Trợ lý AI Hệ Thống
+    if (conversationId == 'system_ai_assistant') {
       _handleAutoReplyAndNotification(conversationId, text, senderName, isSeller);
     }
   }
 
   Timer? _pollingTimer;
 
-  /// Đăng ký lắng nghe tin nhắn Realtime qua WebSocket STOMP & Tải lịch sử chat từ Server + Polling fallback
+  /// Đăng ký lắng nghe tin nhắn Realtime qua WebSocket STOMP theo conversationId & Tải lịch sử chat từ Server nếu có orderId
   void subscribeRealtimeRoom({
     required String conversationId,
     required String? orderId,
     required String currentUserId,
   }) async {
-    if (_chatRepository == null || orderId == null || orderId.isEmpty) return;
+    if (_chatRepository == null) return;
 
-    // 1. Tải lịch sử chat ban đầu từ Backend PostgreSQL
-    _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
+    // 1. Tải lịch sử chat ban đầu từ Backend PostgreSQL nếu có orderId
+    if (orderId != null && orderId.isNotEmpty) {
+      _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
+      _pollingTimer?.cancel();
+      _pollingTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
+        _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
+      });
+    }
 
-    // 2. Lắng nghe qua WebSocket STOMP thời gian thực
+    // 2. Lắng nghe qua WebSocket STOMP thời gian thực theo conversationId
     _chatRepository!.subscribeRealtimeChat(
-      orderId: orderId,
+      conversationId: conversationId,
       onEventReceived: (payload) {
         if (payload['eventType'] == 'CHAT_MESSAGE_CREATED') {
           final data = payload['payload'] as Map<String, dynamic>? ?? {};
@@ -320,12 +332,6 @@ class ChatProvider extends ChangeNotifier {
         }
       },
     );
-
-    // 3. Fallback Polling mỗi 2.5 giây đảm bảo tin nhắn không bao giờ bị miss
-    _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
-      _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
-    });
   }
 
   Future<void> _fetchAndUpdateMessages(String conversationId, String orderId, String currentUserId) async {
