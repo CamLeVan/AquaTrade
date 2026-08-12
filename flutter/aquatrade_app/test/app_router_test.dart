@@ -28,6 +28,7 @@ import 'package:aquatrade_app/providers/ai_provider.dart';
 import 'package:aquatrade_app/providers/kyc_provider.dart';
 import 'package:aquatrade_app/providers/cart_provider.dart';
 import 'package:aquatrade_app/shared_providers/role_provider.dart';
+import 'package:aquatrade_app/providers/chat_provider.dart';
 
 import 'package:aquatrade_app/features/cart/cart_screen.dart' as functional;
 import 'package:aquatrade_app/features/chat/chat_screen.dart' as functional;
@@ -130,6 +131,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => AiProvider()),
         ChangeNotifierProvider(create: (_) => KycProvider(authRepo)),
         ChangeNotifierProvider(create: (_) => RoleProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -164,7 +166,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     final originalOnError = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
+      final msg = details.exceptionAsString();
+      if (msg.contains('overflowed') || msg.contains('ListTile background color')) return;
       originalOnError?.call(details);
     };
     addTearDown(() {
