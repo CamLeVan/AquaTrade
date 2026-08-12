@@ -254,8 +254,14 @@ class ChatProvider extends ChangeNotifier {
         orderId: effectiveOrderId,
         content: text,
       );
+      _chatRepository!.sendStompMessage(
+        orderId: effectiveOrderId,
+        content: text,
+        senderId: senderId,
+        senderName: senderName,
+      );
     } else {
-      // Giả lập fallback nếu không có backend
+      // Giả lập fallback nếu không phải đơn hàng thực tế
       _handleAutoReplyAndNotification(conversationId, text, senderName, isSeller);
     }
   }

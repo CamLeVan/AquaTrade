@@ -100,6 +100,26 @@ class ChatRepository {
     _stompClient?.activate();
   }
 
+  /// Gửi tin nhắn trực tiếp qua STOMP WebSocket kênh /app/chat/{orderId}/send
+  void sendStompMessage({
+    required String orderId,
+    required String content,
+    required String senderId,
+    required String senderName,
+  }) {
+    if (_stompClient != null && _stompClient!.connected) {
+      _stompClient!.send(
+        destination: '/app/chat/$orderId/send',
+        body: jsonEncode({
+          'senderId': senderId,
+          'senderName': senderName,
+          'content': content,
+          'messageType': 'CHAT',
+        }),
+      );
+    }
+  }
+
   void disconnectWebSocket() {
     _stompClient?.deactivate();
     _stompClient = null;
