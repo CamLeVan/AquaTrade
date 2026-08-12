@@ -3,6 +3,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
 import api from '../../services/api';
 import { notify } from '../../utils/toast';
+import { getSafeImageUrl, handleImageError } from '../../utils/imageUtils';
 
 const Checkout = () => {
     const [searchParams] = useSearchParams();
@@ -263,9 +264,9 @@ const Checkout = () => {
                                         <div className="max-h-60 overflow-y-auto space-y-4 pr-2 custom-scrollbar">
                                             {items.map((item, idx) => (
                                                 <div key={idx} className="flex items-center gap-4 group">
-                                                    <div className="w-16 h-16 rounded-xl bg-surface-container overflow-hidden shrink-0 border border-slate-100">
-                                                        <img className="w-full h-full object-cover" alt={item.title} src={item.thumbnailUrl || item.imageUrl || "https://muoibienseafood.com/wp-content/uploads/2024/11/Phan-biet-tom-the-va-tom-su.jpg.webp"} />
-                                                    </div>
+                                                     <div className="w-16 h-16 rounded-xl bg-surface-container overflow-hidden shrink-0 border border-slate-100">
+                                                         <img className="w-full h-full object-cover" alt={item.title} src={getSafeImageUrl(item.thumbnailUrl || item.imageUrl)} onError={handleImageError} />
+                                                     </div>
                                                     <div className="flex-1 min-w-0">
                                                         <p className="text-xs font-black text-slate-800 uppercase truncate mb-1">{item.title}</p>
                                                         <div className="flex items-center gap-3">
