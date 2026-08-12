@@ -27,6 +27,24 @@ class _ChatScreenState extends State<ChatScreen> {
   int _selectedFilter = 0; // 0: Tất cả, 1: Người bán / Khách mua, 2: Trợ lý AI
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = context.read<AuthProvider>();
+      bool isSeller = false;
+      try {
+        final role = context.read<RoleProvider>().currentRole;
+        isSeller = role == UserRole.seller;
+      } catch (_) {}
+      final userId = auth.currentUser?.id ?? (isSeller ? 'seller_device' : 'buyer_device');
+
+      try {
+        context.read<ChatProvider>().subscribeGlobalRealtimeChat(currentUserId: userId);
+      } catch (_) {}
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     if (!auth.isAuthenticated) {

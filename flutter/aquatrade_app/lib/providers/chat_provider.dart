@@ -337,6 +337,12 @@ class ChatProvider extends ChangeNotifier {
           );
           if (!exists) {
             _messagesByConversation[conversationId]!.add(newMsg);
+            _updateOrAddConversationOnIncomingMsg(
+              conversationId: conversationId,
+              senderId: senderId,
+              senderName: senderName,
+              content: content,
+            );
             debugPrint('✅ [ChatProvider] Đã thêm tin nhắn mới vào giao diện và notifyListeners()!');
           }
 
@@ -351,6 +357,100 @@ class ChatProvider extends ChangeNotifier {
         }
       },
     );
+  }
+
+  /// Đăng ký lắng nghe tin nhắn Realtime toàn ứng dụng cho Seller (kênh global_chat)
+  void subscribeGlobalRealtimeChat({required String currentUserId}) {
+    if (_chatRepository == null) return;
+    _chatRepository!.subscribeRealtimeChat(
+      conversationId: 'global_chat',
+      onEventReceived: (payload) {
+        debugPrint('📩 [ChatProvider Global] NHẬN PAYLOAD GLOBAL WEBSOCKET: $payload');
+        if (payload['eventType'] == 'CHAT_MESSAGE_CREATED') {
+          final data = payload['payload'] as Map<String, dynamic>? ?? {};
+          final senderId = data['senderId']?.toString() ?? '';
+          if (senderId == currentUserId) return;
+
+          final conversationId = data['conversationId']?.toString() ?? 'global_chat';
+          final content = data['content']?.toString() ?? '';
+          final senderName = data['senderName']?.toString() ?? 'Khách mua';
+
+          _updateOrAddConversationOnIncomingMsg(
+            conversationId: conversationId,
+            senderId: senderId,
+            senderName: senderName,
+            content: content,
+          );
+
+          final newMsg = ChatMessageItem(
+            id: 'ws_g_${DateTime.now().millisecondsSinceEpoch}',
+            senderId: senderId,
+            senderName: senderName,
+            content: content,
+            isMe: false,
+            timestamp: DateTime.now(),
+          );
+
+          if (!_messagesByConversation.containsKey(conversationId)) {
+            _messagesByConversation[conversationId] = [];
+          }
+          _messagesByConversation[conversationId]!.add(newMsg);
+
+          _latestNotification = ChatNotification(
+            title: '💬 $senderName',
+            message: content,
+            conversationId: conversationId,
+            time: DateTime.now(),
+          );
+
+          notifyListeners();
+        }
+      },
+    );
+  }
+
+  void _updateOrAddConversationOnIncomingMsg({
+    required String conversationId,
+    required String senderId,
+    required String senderName,
+    required String content,
+  }) {
+    final convIdx = _conversations.indexWhere((c) => c.id == conversationId);
+    if (convIdx == -1) {
+      _conversations.insert(
+        0,
+        ChatConversation(
+          id: conversationId,
+          partnerId: senderId,
+          partnerName: senderName,
+          lastMessage: content,
+          lastUpdated: DateTime.now(),
+          unreadCount: 1,
+          type: ChatType.directSeller,
+        ),
+      );
+    } else {
+      final existing = _conversations[convIdx];
+      _conversations.removeAt(convIdx);
+      _conversations.insert(
+        0,
+        ChatConversation(
+          id: existing.id,
+          orderId: existing.orderId,
+          partnerId: existing.partnerId,
+          partnerName: existing.partnerName,
+          partnerAvatar: existing.partnerAvatar,
+          lastMessage: content,
+          lastUpdated: DateTime.now(),
+          unreadCount: existing.unreadCount + 1,
+          listingId: existing.listingId,
+          listingTitle: existing.listingTitle,
+          listingPrice: existing.listingPrice,
+          listingThumbnail: existing.listingThumbnail,
+          type: existing.type,
+        ),
+      );
+    }
   }
 
   Future<void> _fetchAndUpdateMessages(String conversationId, String orderId, String currentUserId) async {

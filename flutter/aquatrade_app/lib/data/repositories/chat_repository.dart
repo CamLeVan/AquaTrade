@@ -138,7 +138,21 @@ class ChatRepository {
         destination: topicDestination,
         body: jsonBody,
       );
-      debugPrint('✅ [ChatRepo STOMP] Bắn STOMP thành công!');
+      _stompClient!.send(
+        destination: '/topic/orders/global_chat',
+        body: jsonEncode({
+          'eventType': 'CHAT_MESSAGE_CREATED',
+          'payload': {
+            'conversationId': conversationId,
+            'senderId': senderId,
+            'senderName': senderName,
+            'content': content,
+            'messageType': 'CHAT',
+            'timestamp': DateTime.now().toIso8601String(),
+          }
+        }),
+      );
+      debugPrint('✅ [ChatRepo STOMP] Bắn STOMP thành công tới $topicDestination và /topic/orders/global_chat!');
     } else {
       debugPrint('⚠️ [ChatRepo STOMP] BỎ QUA GỬI STOMP vì Socket chưa kết nối (connected=false)!');
     }
