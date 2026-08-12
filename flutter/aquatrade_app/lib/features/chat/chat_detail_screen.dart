@@ -38,7 +38,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       chatProvider.markAsRead(widget.conversationId);
 
       final auth = context.read<AuthProvider>();
-      final userId = auth.currentUser?.id ?? 'user';
+      final role = context.read<RoleProvider>().currentRole;
+      final isSeller = role == UserRole.seller;
+      final userId = auth.currentUser?.id ?? (isSeller ? 'seller_device' : 'buyer_device');
 
       final convs = chatProvider.conversations;
       final idx = convs.indexWhere((c) => c.id == widget.conversationId);
@@ -79,7 +81,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
     final auth = context.read<AuthProvider>();
     final user = auth.currentUser;
-    final senderId = user?.id ?? 'guest_user';
+    final senderId = user?.id ?? (isSeller ? 'seller_device' : 'buyer_device');
     final senderName = user?.fullName.trim().isNotEmpty == true
         ? user!.fullName.trim()
         : (isSeller ? 'Chủ Shop' : 'Người mua');
