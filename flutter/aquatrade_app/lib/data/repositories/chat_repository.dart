@@ -13,9 +13,11 @@ class ChatRepository {
 
   /// Tải lịch sử chat từ REST API (/api/v1/chat/{orderId}/history)
   Future<List<ChatMessageItem>> getChatHistory(String orderId) async {
+    debugPrint('🌐 [ChatRepo] GET Lịch sử Chat orderId: $orderId');
     try {
       final response = await _apiService.get('/chat/$orderId/history');
       final data = response.data;
+      debugPrint('📥 [ChatRepo] Lịch sử Chat trả về: ${response.statusCode} | data: $data');
       if (data is Map<String, dynamic> && data['status'] == 'success') {
         final list = data['data'] as List?;
         if (list != null) {
@@ -31,7 +33,7 @@ class ChatRepository {
               senderId: map['senderId']?.toString() ?? '',
               senderName: map['senderName']?.toString() ?? 'Người dùng',
               content: map['content']?.toString() ?? '',
-              isMe: false, // Sẽ được quy đổi trong ChatProvider/UI theo currentUserId
+              isMe: false,
               timestamp: time,
               productTitle: map['productTitle']?.toString(),
               productPrice: map['productPrice']?.toString(),
@@ -41,7 +43,7 @@ class ChatRepository {
       }
       return [];
     } catch (e) {
-      debugPrint('Lỗi khi tải lịch sử chat từ Server: $e');
+      debugPrint('❌ [ChatRepo] Lỗi khi tải lịch sử chat từ Server: $e');
       return [];
     }
   }
@@ -52,14 +54,16 @@ class ChatRepository {
     required String content,
     String messageType = 'CHAT',
   }) async {
+    debugPrint('📤 [ChatRepo] Gửi REST API orderId: $orderId | content: "$content"');
     try {
-      await _apiService.post('/chat/$orderId/send-api', data: {
+      final res = await _apiService.post('/chat/$orderId/send-api', data: {
         'content': content,
         'messageType': messageType,
       });
+      debugPrint('✅ [ChatRepo] REST API gửi thành công status: ${res.statusCode}');
       return true;
     } catch (e) {
-      debugPrint('Lỗi khi gửi tin nhắn API: $e');
+      debugPrint('❌ [ChatRepo] Lỗi khi gửi tin nhắn API: $e');
       return false;
     }
   }
@@ -72,28 +76,33 @@ class ChatRepository {
     disconnectWebSocket();
 
     const wsUrl = 'ws://192.168.1.24:8090/ws';
+    final topicDestination = '/topic/orders/$conversationId';
+
+    debugPrint('🚀 [ChatRepo STOMP] Đang kích hoạt kết nối WebSocket: $wsUrl | Destination: $topicDestination');
 
     _stompClient = StompClient(
       config: StompConfig(
         url: wsUrl,
         onConnect: (StompFrame frame) {
-          debugPrint('✅ Flutter STOMP WebSocket đã kết nối phòng: $conversationId!');
+          debugPrint('✅ [ChatRepo STOMP] ĐÃ KẾT NỐI THÀNH CÔNG! Frame: ${frame.command}');
           _stompClient?.subscribe(
-            destination: '/topic/orders/$conversationId',
+            destination: topicDestination,
             callback: (StompFrame subFrame) {
+              debugPrint('📩 [ChatRepo STOMP] NHẬN FRAME MỚI từ $topicDestination: ${subFrame.body}');
               if (subFrame.body != null) {
                 try {
                   final jsonMap = jsonDecode(subFrame.body!) as Map<String, dynamic>;
                   onEventReceived(jsonMap);
                 } catch (err) {
-                  debugPrint('Lỗi decode tin nhắn WebSocket: $err');
+                  debugPrint('❌ [ChatRepo STOMP] Lỗi decode JSON WebSocket: $err');
                 }
               }
             },
           );
         },
-        onWebSocketError: (dynamic error) => debugPrint('STOMP WebSocket Error: $error'),
-        onDisconnect: (StompFrame frame) => debugPrint('STOMP WebSocket Disconnected'),
+        onWebSocketError: (dynamic error) => debugPrint('❌ [ChatRepo STOMP] LỖI WEBSOCKET ERROR: $error'),
+        onDisconnect: (StompFrame frame) => debugPrint('⚠️ [ChatRepo STOMP] BỊ NGẮT KẾT NỐI DISCONNECTED'),
+        onStompError: (StompFrame frame) => debugPrint('❌ [ChatRepo STOMP] LỖI STOMP ERROR: ${frame.body}'),
       ),
     );
 
@@ -107,25 +116,39 @@ class ChatRepository {
     required String senderId,
     required String senderName,
   }) {
-    if (_stompClient != null && _stompClient!.connected) {
+    final topicDestination = '/topic/orders/$conversationId';
+    final isConnected = _stompClient != null && _stompClient!.connected;
+
+    debugPrint('📡 [ChatRepo STOMP] Yêu cầu gửi STOMP message | Connected: $isConnected | Destination: $topicDestination');
+
+    if (isConnected) {
+      final payloadMap = {
+        'eventType': 'CHAT_MESSAGE_CREATED',
+        'payload': {
+          'senderId': senderId,
+          'senderName': senderName,
+          'content': content,
+          'messageType': 'CHAT',
+          'timestamp': DateTime.now().toIso8601String(),
+        }
+      };
+      final jsonBody = jsonEncode(payloadMap);
+      debugPrint('📤 [ChatRepo STOMP] Đang BẮN STOMP payload: $jsonBody');
       _stompClient!.send(
-        destination: '/topic/orders/$conversationId',
-        body: jsonEncode({
-          'eventType': 'CHAT_MESSAGE_CREATED',
-          'payload': {
-            'senderId': senderId,
-            'senderName': senderName,
-            'content': content,
-            'messageType': 'CHAT',
-            'timestamp': DateTime.now().toIso8601String(),
-          }
-        }),
+        destination: topicDestination,
+        body: jsonBody,
       );
+      debugPrint('✅ [ChatRepo STOMP] Bắn STOMP thành công!');
+    } else {
+      debugPrint('⚠️ [ChatRepo STOMP] BỎ QUA GỬI STOMP vì Socket chưa kết nối (connected=false)!');
     }
   }
 
   void disconnectWebSocket() {
-    _stompClient?.deactivate();
-    _stompClient = null;
+    if (_stompClient != null) {
+      debugPrint('⏹️ [ChatRepo STOMP] Tắt kết nối WebSocket hiện tại.');
+      _stompClient?.deactivate();
+      _stompClient = null;
+    }
   }
 }

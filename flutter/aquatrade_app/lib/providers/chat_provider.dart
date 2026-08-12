@@ -245,14 +245,19 @@ class ChatProvider extends ChangeNotifier {
 
     notifyListeners();
 
+    debugPrint('💬 [ChatProvider] sendMessage called | convId: $conversationId | senderId: $senderId | text: "$text"');
+
     // 1. Luôn phát sóng tin nhắn qua STOMP WebSocket theo conversationId để các thiết bị cùng phòng nhận được tức thì
     if (_chatRepository != null) {
+      debugPrint('➡️ [ChatProvider] Gọi _chatRepository.sendStompMessage...');
       _chatRepository!.sendStompMessage(
         conversationId: conversationId,
         content: text,
         senderId: senderId,
         senderName: senderName,
       );
+    } else {
+      debugPrint('⚠️ [ChatProvider] _chatRepository is NULL!');
     }
 
     // 2. Nếu có orderId thực tế trong DB ➔ Gửi lưu trữ lâu dài vào PostgreSQL
@@ -260,6 +265,7 @@ class ChatProvider extends ChangeNotifier {
     final effectiveOrderId = targetConv?.orderId ?? (targetConv?.listingId != null && targetConv!.listingId!.length > 20 ? targetConv.listingId : null);
 
     if (_chatRepository != null && effectiveOrderId != null && effectiveOrderId.isNotEmpty) {
+      debugPrint('➡️ [ChatProvider] Gọi _chatRepository.sendMessageApi cho effectiveOrderId: $effectiveOrderId');
       _chatRepository!.sendMessageApi(
         orderId: effectiveOrderId,
         content: text,
@@ -268,6 +274,7 @@ class ChatProvider extends ChangeNotifier {
 
     // 3. Chỉ kích hoạt Bot tự động nếu là Chat với Trợ lý AI Hệ Thống
     if (conversationId == 'system_ai_assistant') {
+      debugPrint('🤖 [ChatProvider] Kích hoạt Trợ lý AI Hệ Thống...');
       _handleAutoReplyAndNotification(conversationId, text, senderName, isSeller);
     }
   }
@@ -280,10 +287,15 @@ class ChatProvider extends ChangeNotifier {
     required String? orderId,
     required String currentUserId,
   }) async {
-    if (_chatRepository == null) return;
+    debugPrint('🔌 [ChatProvider] subscribeRealtimeRoom | convId: $conversationId | orderId: $orderId | currentUserId: $currentUserId');
+    if (_chatRepository == null) {
+      debugPrint('⚠️ [ChatProvider] _chatRepository is NULL trong subscribeRealtimeRoom');
+      return;
+    }
 
     // 1. Tải lịch sử chat ban đầu từ Backend PostgreSQL nếu có orderId
     if (orderId != null && orderId.isNotEmpty) {
+      debugPrint('🌐 [ChatProvider] Tải lịch sử chat và bật Polling fallback cho orderId: $orderId');
       _fetchAndUpdateMessages(conversationId, orderId, currentUserId);
       _pollingTimer?.cancel();
       _pollingTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
@@ -295,13 +307,19 @@ class ChatProvider extends ChangeNotifier {
     _chatRepository!.subscribeRealtimeChat(
       conversationId: conversationId,
       onEventReceived: (payload) {
+        debugPrint('📩 [ChatProvider] NHẬN PAYLOAD WEBSOCKET: $payload');
         if (payload['eventType'] == 'CHAT_MESSAGE_CREATED') {
           final data = payload['payload'] as Map<String, dynamic>? ?? {};
           final senderId = data['senderId']?.toString() ?? '';
-          if (senderId == currentUserId) return; // Không lặp lại tin chính mình
+          if (senderId == currentUserId) {
+            debugPrint('⏩ [ChatProvider] Bỏ qua tin nhắn do chính mình ($currentUserId) gửi.');
+            return;
+          }
 
           final content = data['content']?.toString() ?? '';
           final senderName = data['senderName']?.toString() ?? 'Đối tác';
+          debugPrint('✨ [ChatProvider] THÊM TIN NHẮN MỚI TỪ NGUỜI KHÁC: "$content" từ $senderName ($senderId)');
+
           final newMsg = ChatMessageItem(
             id: 'ws_${DateTime.now().millisecondsSinceEpoch}',
             senderId: senderId,
@@ -319,6 +337,7 @@ class ChatProvider extends ChangeNotifier {
           );
           if (!exists) {
             _messagesByConversation[conversationId]!.add(newMsg);
+            debugPrint('✅ [ChatProvider] Đã thêm tin nhắn mới vào giao diện và notifyListeners()!');
           }
 
           _latestNotification = ChatNotification(
