@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/app_smart_image.dart';
 
 /// Card sản phẩm nổi bật (scroll ngang) trên dashboard.
 class FeaturedProductCard extends StatelessWidget {
@@ -65,40 +66,36 @@ class FeaturedProductCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    final ImageProvider? img = assetPath != null
-        ? AssetImage(assetPath!)
-        : (imageUrl != null ? NetworkImage(imageUrl!) : null);
-    return Container(
-      height: 112,
-      width: double.infinity,
-      decoration: BoxDecoration(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      child: Container(
+        height: 112,
+        width: double.infinity,
         color: AppColors.imagePlaceholder,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        image: img != null
-            ? DecorationImage(image: img, fit: BoxFit.cover)
-            : null,
-      ),
-      child: Stack(
-        children: [
-          if (img == null)
-            Center(
-              child: Icon(badgeIcon ?? Icons.set_meal,
-                  color: AppColors.primary30, size: 36),
-            ),
-          if (badgeIcon != null)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: AppColors.card.withValues(alpha: 0.9),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(badgeIcon, size: 14, color: badgeColor),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AppSmartImage(
+                imageUrl: imageUrl,
+                assetPath: assetPath,
+                fit: BoxFit.cover,
               ),
             ),
-        ],
+            if (badgeIcon != null)
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: AppColors.card.withValues(alpha: 0.9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(badgeIcon, size: 14, color: badgeColor),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
