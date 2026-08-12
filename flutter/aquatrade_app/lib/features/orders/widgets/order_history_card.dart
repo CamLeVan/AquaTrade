@@ -121,6 +121,7 @@ class OrderHistoryCard extends StatelessWidget {
     this.productImageUrl,
     this.onPrimary,
     this.onProof,
+    this.onChat,
     this.onTap,
     this.statusShowDot = false,
   });
@@ -141,6 +142,7 @@ class OrderHistoryCard extends StatelessWidget {
   final String primaryActionLabel;
   final VoidCallback? onPrimary;
   final VoidCallback? onProof;
+  final VoidCallback? onChat;
   final VoidCallback? onTap;
 
   @override
@@ -260,6 +262,26 @@ class OrderHistoryCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
+                if (onChat != null) ...[
+                  PressableScale(
+                    onTap: onChat,
+                    child: Container(
+                      height: 38,
+                      width: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary10,
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                        border: Border.all(color: AppColors.primary30),
+                      ),
+                      child: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
                 Expanded(
                   child: _outlineBtn(
                     label: 'BẰNG CHỨNG',

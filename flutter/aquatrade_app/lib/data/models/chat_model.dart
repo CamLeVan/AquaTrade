@@ -48,6 +48,7 @@ class ChatMessageItem {
 
 class ChatConversation {
   final String id; // ID hội thoại (VD: buyerId_sellerId_listingId hoặc orderId)
+  final String? orderId; // UUID của đơn hàng nếu là chat P2P theo đơn
   final String partnerId; // ID người đối thoại
   final String partnerName; // Tên người đối thoại
   final String? partnerAvatar;
@@ -62,6 +63,7 @@ class ChatConversation {
 
   ChatConversation({
     required this.id,
+    this.orderId,
     required this.partnerId,
     required this.partnerName,
     this.partnerAvatar,

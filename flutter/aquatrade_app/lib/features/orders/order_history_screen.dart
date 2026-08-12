@@ -9,7 +9,9 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/order_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/chat_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../shared_providers/role_provider.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/auth_gate_view.dart';
@@ -29,6 +31,7 @@ class _OrderRow {
     required this.unitPriceLabel,
     required this.totalLabel,
     required this.primaryAction,
+    this.rawOrder,
     this.id = '',
     this.timeLabel,
     this.sellerAvatar,
@@ -53,6 +56,7 @@ class _OrderRow {
   final String unitPriceLabel;
   final String totalLabel;
   final String primaryAction;
+  final OrderModel? rawOrder;
 
   factory _OrderRow.fromModel(OrderModel o) {
     final dt = o.createdAt;
@@ -60,6 +64,7 @@ class _OrderRow {
         '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} - ${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
     return _OrderRow(
       id: o.id,
+      rawOrder: o,
       filter: _filterFor(o.status),
       sellerName: o.sellerName.isNotEmpty ? o.sellerName : 'Người bán',
       timeLabel: timeStr,
@@ -318,6 +323,18 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       totalLabel: o.totalLabel,
                       primaryActionLabel: o.primaryAction,
                       onTap: () => _openDetail(o.id),
+                      onChat: () {
+                        if (o.rawOrder != null) {
+                          final auth = context.read<AuthProvider>();
+                          final role = context.read<RoleProvider>().currentRole;
+                          final convId = context.read<ChatProvider>().startConversationWithOrder(
+                            order: o.rawOrder!,
+                            currentUserId: auth.currentUser?.id ?? '',
+                            isSeller: role == UserRole.seller,
+                          );
+                          context.push('/chat/detail/$convId');
+                        }
+                      },
                       onPrimary: o.primaryAction == 'CHI TIẾT'
                           ? () => _openDetail(o.id)
                           : () {

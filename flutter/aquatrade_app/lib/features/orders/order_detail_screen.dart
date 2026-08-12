@@ -19,6 +19,9 @@ import '../orders/widgets/order_history_card.dart';
 import '../../core/router/app_routes.dart';
 import '../auth/auth_navigation.dart';
 
+import '../../providers/chat_provider.dart';
+import '../../shared_providers/role_provider.dart';
+
 /// Chi tiết đơn theo `orderId` — `GET /orders/{id}`.
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.orderId});
@@ -59,26 +62,54 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
     }
 
+    final role = context.watch<RoleProvider>().currentRole;
+    final isSeller = role == UserRole.seller;
+
     final orders = context.watch<OrderProvider>();
     final order = orders.currentOrder;
     final loading = orders.isLoading && order == null;
     final missingId = widget.orderId.isEmpty;
-    final currentUser = auth.currentUser;
-    final isSeller = currentUser != null &&
-        (currentUser.id == order?.sellerId || currentUser.role.name == 'SELLER');
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppTopBar.subPage(
         title: 'Chi tiết đơn hàng',
         centerTitle: true,
-        trailing: PressableScale(
-          onTap: () {},
-          child: const SizedBox(
-            width: 48,
-            child: Icon(Icons.more_vert, color: AppColors.textSecondary),
-          ),
-        ),
+        trailing: order != null
+            ? PressableScale(
+                onTap: () {
+                  final convId = context.read<ChatProvider>().startConversationWithOrder(
+                    order: order,
+                    currentUserId: auth.currentUser?.id ?? '',
+                    isSeller: isSeller,
+                  );
+                  context.push('/chat/detail/$convId');
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary10,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    border: Border.all(color: AppColors.primary30),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: AppColors.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Chat',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
       ),
       body: missingId
           ? Center(

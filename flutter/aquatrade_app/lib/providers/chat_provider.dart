@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/models/chat_model.dart';
 import '../data/models/listing_model.dart';
+import '../data/models/order_model.dart';
 
 import '../data/repositories/chat_repository.dart';
 
@@ -88,6 +89,55 @@ class ChatProvider extends ChangeNotifier {
 
   List<ChatMessageItem> getMessages(String conversationId) {
     return _messagesByConversation[conversationId] ?? [];
+  }
+
+  /// Bắt đầu hoặc mở cuộc trò chuyện về 1 Đơn hàng cụ thể (P2P có lưu DB và Real-time)
+  String startConversationWithOrder({
+    required OrderModel order,
+    required String currentUserId,
+    required bool isSeller,
+  }) {
+    final partnerId = isSeller ? order.buyerName : (order.sellerName.isNotEmpty ? order.sellerName : 'Đối tác');
+    final partnerName = isSeller
+        ? (order.buyerName.isNotEmpty ? order.buyerName : 'Khách mua')
+        : (order.sellerName.isNotEmpty ? order.sellerName : 'Người bán');
+    
+    final convId = 'order_${order.id}';
+    final existingIndex = _conversations.indexWhere((c) => c.id == convId || c.orderId == order.id);
+
+    if (existingIndex == -1) {
+      final newConv = ChatConversation(
+        id: convId,
+        orderId: order.id,
+        partnerId: partnerId,
+        partnerName: partnerName,
+        lastMessage: 'Đơn hàng #${order.id.length > 8 ? order.id.substring(0, 8) : order.id} (${order.listingTitle})',
+        lastUpdated: order.createdAt,
+        unreadCount: 0,
+        listingId: order.id,
+        listingTitle: order.listingTitle,
+        listingPrice: '${order.totalPrice.toStringAsFixed(0)}đ',
+        listingThumbnail: order.digitalProof?.aiImageUrl,
+        type: ChatType.directSeller,
+      );
+
+      _conversations.insert(0, newConv);
+      _messagesByConversation[convId] = [
+        ChatMessageItem(
+          id: 'welcome_${order.id}',
+          senderId: 'system',
+          senderName: 'Hệ thống AquaTrade',
+          content: 'Đã kết nối phòng chat cho đơn hàng "${order.listingTitle}".',
+          isMe: false,
+          timestamp: order.createdAt,
+          productTitle: order.listingTitle,
+          productPrice: '${order.totalPrice.toStringAsFixed(0)}đ',
+        ),
+      ];
+    }
+
+    notifyListeners();
+    return convId;
   }
 
   /// Bắt đầu hoặc mở cuộc trò chuyện với Người bán về 1 sản phẩm cụ thể
@@ -177,6 +227,7 @@ class ChatProvider extends ChangeNotifier {
         0,
         ChatConversation(
           id: conv.id,
+          orderId: conv.orderId,
           partnerId: conv.partnerId,
           partnerName: conv.partnerName,
           partnerAvatar: conv.partnerAvatar,
@@ -196,10 +247,11 @@ class ChatProvider extends ChangeNotifier {
 
     // Nếu có orderId thực tế ➔ Gửi API tới Backend Java
     final targetConv = convIndex != -1 ? _conversations[0] : null;
+    final effectiveOrderId = targetConv?.orderId ?? (targetConv?.listingId != null && targetConv!.listingId!.length > 20 ? targetConv.listingId : null);
 
-    if (_chatRepository != null && targetConv?.listingId != null && targetConv!.listingId!.isNotEmpty) {
+    if (_chatRepository != null && effectiveOrderId != null && effectiveOrderId.isNotEmpty) {
       _chatRepository!.sendMessageApi(
-        orderId: targetConv.listingId!,
+        orderId: effectiveOrderId,
         content: text,
       );
     } else {

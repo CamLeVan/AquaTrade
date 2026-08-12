@@ -42,7 +42,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
       final convs = chatProvider.conversations;
       final idx = convs.indexWhere((c) => c.id == widget.conversationId);
-      final orderId = idx != -1 ? convs[idx].listingId : null;
+      final conv = idx != -1 ? convs[idx] : null;
+      final orderId = conv?.orderId ?? (conv?.listingId != null && conv!.listingId!.length > 20 ? conv.listingId : null);
 
       chatProvider.subscribeRealtimeRoom(
         conversationId: widget.conversationId,
