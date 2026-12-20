@@ -1,0 +1,110 @@
+{
+  "timestamp": "2026-12-20 15:57:31",
+  "model": {
+    "path": "ai-service/models/best.pt",
+    "sha256": "8802555c0f906f88f2de448439f1175d99efa6f4739c503580622337b396e672",
+    "size_mb": 6.47,
+    "task": "segment",
+    "names": {
+      "0": "fish"
+    },
+    "parameters": 3263811,
+    "load_time_ms": 435.65,
+    "ram_before_load_mb": 222.02,
+    "ram_after_load_mb": 241.39,
+    "ram_model_delta_mb": 19.37,
+    "device": "cpu",
+    "torch_version": "2.13.0+cpu",
+    "python_version": "3.10.6",
+    "os": "Windows-10-10.0.26300-SP0"
+  },
+  "summary": {
+    "total_videos": 5,
+    "total_frames_measured": 100,
+    "overall_latency_mean_ms": 75.35,
+    "overall_latency_p50_ms": 70.67,
+    "overall_latency_p95_ms": 105.26,
+    "overall_throughput_fps": 13.27,
+    "ram_final_mb": 377.34,
+    "ram_peak_mb": 377.46,
+    "ram_inference_delta_mb": 155.44
+  },
+  "videos": [
+    {
+      "video": "1.mp4",
+      "resolution": "480x854",
+      "fps": 30.0,
+      "total_frames": 619,
+      "sampled_frames": 20,
+      "latency_mean_ms": 78.9,
+      "latency_p50_ms": 67.77,
+      "latency_p95_ms": 113.95,
+      "count_median": 25,
+      "count_p95": 27,
+      "count_max": 27,
+      "biomass_p95_g": 41.66
+    },
+    {
+      "video": "fisshAiForLife1.mp4",
+      "resolution": "720x1280",
+      "fps": 29.99,
+      "total_frames": 5842,
+      "sampled_frames": 20,
+      "latency_mean_ms": 71.49,
+      "latency_p50_ms": 70.3,
+      "latency_p95_ms": 79.52,
+      "count_median": 25,
+      "count_p95": 27,
+      "count_max": 27,
+      "biomass_p95_g": 71.29
+    },
+    {
+      "video": "fisshAiForLife2.mp4",
+      "resolution": "1280x720",
+      "fps": 30.0,
+      "total_frames": 1008,
+      "sampled_frames": 20,
+      "latency_mean_ms": 66.56,
+      "latency_p50_ms": 63.16,
+      "latency_p95_ms": 84.08,
+      "count_median": 10,
+      "count_p95": 13,
+      "count_max": 14,
+      "biomass_p95_g": 42.97
+    },
+    {
+      "video": "fisshAiForLife3.mp4",
+      "resolution": "720x1280",
+      "fps": 29.97,
+      "total_frames": 6486,
+      "sampled_frames": 20,
+      "latency_mean_ms": 72.92,
+      "latency_p50_ms": 72.14,
+      "latency_p95_ms": 88.58,
+      "count_median": 11,
+      "count_p95": 13,
+      "count_max": 14,
+      "biomass_p95_g": 53.16
+    },
+    {
+      "video": "fisshAiForLife4.mp4",
+      "resolution": "720x1280",
+      "fps": 29.99,
+      "total_frames": 3923,
+      "sampled_frames": 20,
+      "latency_mean_ms": 86.87,
+      "latency_p50_ms": 79.59,
+      "latency_p95_ms": 127.21,
+      "count_median": 12,
+      "count_p95": 13,
+      "count_max": 14,
+      "biomass_p95_g": 18.68
+    }
+  ],
+  "saved_assets": [
+    "ai-detection-sample-1.png",
+    "ai-detection-sample-2.png",
+    "ai-detection-sample-3.png",
+    "ai-benchmark-chart.png"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "checked_date": "2026-11-11",
+  "timezone": "Asia/Saigon",
+  "git_head_base": "91ce112",
+  "working_tree": "uncommitted localhost configuration and reports",
+  "official_repository_user_provided": "https://github.com/CamLeVan/AquaTrade",
+  "snapshot_remote": "https://github.com/CamLeVan/AQUATRADE_AI.git",
+  "checks": [
+    {
+      "component": "core-backend",
+      "command": "mvn -o test",
+      "status": "passed",
+      "exit_code": 0,
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "JUnit with test configuration; not live service end-to-end"
+    },
+    {
+      "component": "realtime-service",
+      "command": "mvn -o test",
+      "status": "passed",
+      "exit_code": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "JUnit with test configuration; not live service end-to-end"
+    },
+    {
+      "component": "AquaFront Jest",
+      "command": "npm test -- --watchAll=false --runInBand",
+      "status": "passed",
+      "exit_code": 0,
+      "suites": 2,
+      "tests": 3,
+      "failures": 0,
+      "elapsed_seconds": 17.341
+    },
+    {
+      "component": "AquaFront build",
+      "command": "npm run build",
+      "status": "passed_with_warnings",
+      "exit_code": 0,
+      "warnings": [
+        "ESLint accessibility, unused variables and hook dependencies",
+        "Browserslist data outdated",
+        "Node deprecation warning"
+      ]
+    },
+    {
+      "component": "Flutter",
+      "command": "flutter test --no-pub --reporter expanded",
+      "status": "not_confirmed",
+      "reason": "Command produced no output and was interrupted; no pass/fail result claimed."
+    }
+  ]
+}

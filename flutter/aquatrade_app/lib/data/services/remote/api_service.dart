@@ -13,8 +13,9 @@ class ApiException implements Exception {
 }
 
 String _defaultApiBaseUrl() {
-  if (kIsWeb) return 'http://localhost:8080/api/v1';
-  return 'http://172.20.10.11:8080/api/v1';
+  return const String.fromEnvironment(
+    'API_BASE_URL', defaultValue: 'http://localhost:8080/api/v1',
+  );
 }
 
 class ApiService {

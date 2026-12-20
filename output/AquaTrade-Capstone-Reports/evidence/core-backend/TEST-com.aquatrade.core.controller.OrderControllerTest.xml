@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.aquatrade.core.controller.OrderControllerTest" time="1.914" tests="2" errors="0" skipped="0" failures="0"><testcase name="createOrder_ValidationFailed" classname="com.aquatrade.core.controller.OrderControllerTest" time="0.592" /><testcase name="createOrder_Success" classname="com.aquatrade.core.controller.OrderControllerTest" time="0.055" /></testsuite>

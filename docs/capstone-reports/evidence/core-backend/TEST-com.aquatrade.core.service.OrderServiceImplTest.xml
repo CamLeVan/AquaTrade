@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.aquatrade.core.service.OrderServiceImplTest" time="0.038" tests="2" errors="0" skipped="0" failures="0"><testcase name="createOrder_InsufficientBalance" classname="com.aquatrade.core.service.OrderServiceImplTest" time="0.021" /><testcase name="createOrder_Success" classname="com.aquatrade.core.service.OrderServiceImplTest" time="0.016" /></testsuite>

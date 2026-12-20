@@ -1,0 +1,42 @@
+[
+  {
+    "file": "Capstone-Report-1-Proposal.md",
+    "sha256": "0d9a969e3360ea9de4c05de5be2475a5740f4045e44a160c7b92c1439445017a",
+    "bytes": 29771
+  },
+  {
+    "file": "Capstone-Report-2-Architecture.md",
+    "sha256": "d9f9e430901cb13a2b75019ab20e54807f208b079d20ad84f8875ca0b052df7a",
+    "bytes": 27192
+  },
+  {
+    "file": "Capstone-Report-3-AI-Testing.md",
+    "sha256": "bd1fdd7bead74038fbb8d962c1ecc45f7dfc35feac9b46a51b2d5608875e8570",
+    "bytes": 27142
+  },
+  {
+    "file": "Capstone-Report-4-Final-Defense.md",
+    "sha256": "f973519646cc1d4893fcc34adb555f6c6ee155e79f28ea0f40cb52922c2224b0",
+    "bytes": 62915
+  },
+  {
+    "file": "Capstone-Report-1-Proposal.pdf",
+    "sha256": "9fa6fc4f38277a067a4840a137dc3d7e5c3be896a07cced97cdab0deaaabc034",
+    "bytes": 396630
+  },
+  {
+    "file": "Capstone-Report-2-Architecture.pdf",
+    "sha256": "4be027cd874d9ea7759484e70999feb0e92bc5d4c26b03c342820b0962f17aed",
+    "bytes": 463371
+  },
+  {
+    "file": "Capstone-Report-3-AI-Testing.pdf",
+    "sha256": "3b98bcb9d3603b02a39887b55f1228cb51b3e42fa8adc6505c2a8f1b27103576",
+    "bytes": 200922
+  },
+  {
+    "file": "Capstone-Report-4-Final-Defense.pdf",
+    "sha256": "e1b2d63e952e08cff74e002b6bf261b518ab89bb150f226461ce85dd62f81640",
+    "bytes": 530705
+  }
+]

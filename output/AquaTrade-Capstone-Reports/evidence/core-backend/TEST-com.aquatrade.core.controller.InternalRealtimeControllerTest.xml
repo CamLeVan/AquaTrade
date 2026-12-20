@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.aquatrade.core.controller.InternalRealtimeControllerTest" time="2.565" tests="1" errors="0" skipped="0" failures="0"><testcase name="canAccessOrderReturnsAllowedResponse" classname="com.aquatrade.core.controller.InternalRealtimeControllerTest" time="0.846" /></testsuite>

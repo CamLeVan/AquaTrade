@@ -81,7 +81,9 @@ class ChatRepository {
       return;
     }
 
-    const wsUrl = 'ws://172.20.10.11:8090/ws';
+    const wsUrl = String.fromEnvironment(
+      'REALTIME_WS_URL', defaultValue: 'ws://localhost:8090/ws',
+    );
     debugPrint('🚀 [ChatRepo STOMP] Đang kích hoạt kết nối WebSocket liên tục: $wsUrl');
 
     _stompClient = StompClient(

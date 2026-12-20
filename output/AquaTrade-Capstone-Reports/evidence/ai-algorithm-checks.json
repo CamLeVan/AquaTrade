@@ -1,0 +1,37 @@
+{
+  "checked_date_client": "2026-11-11",
+  "scope": "Isolated current arithmetic methods extracted with AST; no YOLO, video, network or callback integration.",
+  "source": "ai-service\\src\\core\\fish_counter.py",
+  "source_sha256": "36c9752dd1026d22d0d79b58b77c956e7738640ef852b3a788ac1f9ee831f693",
+  "numpy_version": "2.2.6",
+  "tests_run": 6,
+  "failures": 0,
+  "errors": 0,
+  "elapsed_seconds": 0.003286,
+  "checks": [
+    {
+      "name": "__main__.AlgorithmChecks.test_all_zero_counts",
+      "status": "passed"
+    },
+    {
+      "name": "__main__.AlgorithmChecks.test_biomass_known_and_unknown_class",
+      "status": "passed"
+    },
+    {
+      "name": "__main__.AlgorithmChecks.test_clean_biomass_preferred",
+      "status": "passed"
+    },
+    {
+      "name": "__main__.AlgorithmChecks.test_empty_counts",
+      "status": "passed"
+    },
+    {
+      "name": "__main__.AlgorithmChecks.test_percentile_uses_positive_counts",
+      "status": "passed"
+    },
+    {
+      "name": "__main__.AlgorithmChecks.test_raw_biomass_fallback",
+      "status": "passed"
+    }
+  ]
+}

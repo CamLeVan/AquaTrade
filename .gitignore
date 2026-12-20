@@ -94,3 +94,23 @@ Desktop.ini
 
 # Ignore old large server files
 core-backend/server_files/
+
+# Android Release Keystore & Secrets
+flutter/aquatrade_app/android/key.properties
+flutter/aquatrade_app/android/keystore/*.jks
+*.jks
+.history/
+__pycache__/
+*.log
+
+# Local Runtime, Temp Demo & Large Binaries
+.runtime/
+demo.zip
+demo/
+demo1/
+output/release/*.apk
+docs/capstone-reports/evidence/_tmp_html/
+~$*
+
+
+

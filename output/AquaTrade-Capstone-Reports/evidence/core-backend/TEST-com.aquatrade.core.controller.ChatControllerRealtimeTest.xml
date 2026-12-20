@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.aquatrade.core.controller.ChatControllerRealtimeTest" time="1.232" tests="1" errors="0" skipped="0" failures="0"><testcase name="sendMessageApiPublishesRealtimeEventAfterSaving" classname="com.aquatrade.core.controller.ChatControllerRealtimeTest" time="1.228" /></testsuite>

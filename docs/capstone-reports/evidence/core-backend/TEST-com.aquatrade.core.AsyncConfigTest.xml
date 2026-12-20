@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.aquatrade.core.AsyncConfigTest" time="19.516" tests="1" errors="0" skipped="0" failures="0"><testcase name="testAiTaskExecutorConfigurationAndThreadNaming" classname="com.aquatrade.core.AsyncConfigTest" time="0.688" /></testsuite>
