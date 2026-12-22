@@ -109,8 +109,14 @@ demo.zip
 demo/
 demo1/
 output/release/*.apk
+output/handoff_for_son/
 docs/capstone-reports/evidence/_tmp_html/
 ~$*
+
+# Explicitly allow demo essentials so team members can clone & run immediately
+!ai-service/models/best.pt
+!core-backend/uploads/listing_*.jpg
+!demo-videos/*.mp4
 
 
 
