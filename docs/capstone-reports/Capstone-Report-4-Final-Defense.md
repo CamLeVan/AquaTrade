@@ -40,7 +40,7 @@ Kết quả thực nghiệm khẳng định độ hoàn thiện kỹ thuật c�
 - **Chương 5.** Kiểm thử tự động, đo hiệu năng và đánh giá thực nghiệm
 - **Chương 6.** Kết luận, bài học kinh nghiệm và hướng phát triển
 - **Phụ lục A.** Hướng dẫn triển khai và vận hành hệ thống
-- **Phụ lục B.** Kịch bản bảo vệ (3–5 phút), Đề cương Slide 12 trang và Câu hỏi phản biện
+- **Phụ lục B.** Kịch bản Video Demo, Đề cương Slide 12 trang và Giải trình lựa chọn kỹ thuật
 - **Phụ lục C.** Danh mục 5 sản phẩm bàn giao bảo vệ cuối kỳ (Deliverables Checklist)
 - **Phụ lục D.** Tài liệu tham khảo
 
@@ -317,7 +317,7 @@ Mô hình `ai-service/models/best.pt` (YOLOv8n-seg, 6.47 MB, SHA-256 `8802555c..
 
 ---
 
-## PHỤ LỤC B. KỊCH BẢN BẢO VỆ, ĐỀ CƯƠNG SLIDE VÀ CÂU HỎI PHẢN BIỆN
+## PHỤ LỤC B. KỊCH BẢN VIDEO DEMO, ĐỀ CƯƠNG SLIDE VÀ GIẢI TRÌNH LỰA CHỌN KỸ THUẬT
 
 ### B.1. Kịch bản Video Demo HD thực tế (`AquaTrade_AI_Master_Demo_40Fish_2Batch.mp4` — 4 phút 11 giây)
 
@@ -347,14 +347,14 @@ Bộ slide hoàn chỉnh đã được xuất tại `docs/capstone-reports/AquaT
 11. Kết quả kiểm thử tự động (53/53 PASS) & Đóng gói Release APK
 12. Demo trực tiếp, Kết luận & Hướng phát triển
 
-### B.3. Câu hỏi phản biện trọng tâm
+### B.3. Giải trình các lựa chọn kiến trúc trọng tâm (Technical Design Decisions)
 
-- **Vì sao chạy AI phía Server thay vì On-Device ML Kit?**  
-  Bài toán yêu cầu mô hình phân đoạn cá giống chuyên biệt (`YOLOv8n-seg`) và tính khách quan chống gian lận cho giao dịch ký quỹ (Escrow), nên suy luận phía máy chủ bảo đảm người dùng không thể sửa kết quả đếm cục bộ.
-- **Hệ thống xử lý xung đột dữ liệu ngoại tuyến như thế nào?**  
-  Áp dụng chiến lược hai tầng: *Last-Write-Wins (Timestamp Priority)* cho dữ liệu phi tài chính (giỏ hàng, yêu thích) và *Server-Authoritative + `@Version` Optimistic Locking* cho ví tiền và tồn kho để chống chi tiêu kép.
-- **Tại sao dùng phân vị 95 (P95) thay vì trung bình cộng khi đếm cá trong video?**  
-  Cá bơi chồng lấn gây che khuất ở nhiều khung hình làm số phát hiện tụt thấp; lấy phân vị 95 giúp loại bỏ ảnh hưởng của các khung hình bị che khuất trong khi vẫn hạn chế nhiễu đột biến từ một khung hình đơn lẻ.
+- **Lựa chọn 1 — Suy luận AI phía máy chủ (`YOLOv8n-seg`) thay cho On-Device ML Kit:**  
+  Bài toán đếm cá giống phục vụ ký quỹ (Escrow) yêu cầu mô hình phân đoạn cá thể chuyên biệt (`YOLOv8n-seg` tự huấn luyện cho kích thước nhỏ, mật độ chồng lấn cao) mà các mô hình tổng quát của ML Kit chưa đáp ứng. Đồng thời, chạy suy luận tại dịch vụ `ai-service` giúp bảo đảm tính khách quan chống can thiệp kết quả từ phía thiết bị người dùng, gắn kèm ảnh bounding box Cloudinary và mã băm toàn vẹn SHA-256.
+- **Lựa chọn 2 — Chiến lược giải quyết xung đột ngoại tuyến hai tầng (Dual-Tier Conflict Resolution):**  
+  Hệ thống tách bạch hai nhóm dữ liệu: áp dụng *Last-Write-Wins (Timestamp Priority)* cho dữ liệu phi tài chính (giỏ hàng, danh sách yêu thích, tùy chọn hiển thị) để tối ưu trải nghiệm ngoại tuyến, và áp dụng tuyệt đối *Server-Authoritative + `@Version` Optimistic Locking* cho ví nội bộ, Escrow và tồn kho nhằm loại bỏ hoàn toàn rủi ro chi tiêu kép (double-spending).
+- **Lựa chọn 3 — Chốt số đếm bằng Phân vị thứ 95 (P95) kết hợp Smart Stop thay cho trung bình cộng:**  
+  Trong video thực tế, cá giống bơi che khuất nhau ở nhiều khung hình làm số lượng phát hiện tụt thấp; lấy phân vị thứ 95 (`N̂ = int(P₉₅({cₜ | cₜ > 0}))`) vừa loại bỏ ảnh hưởng của các khung hình bị che khuất, vừa hạn chế nhiễu đột biến từ một khung hình đơn lẻ, trong khi cơ chế Smart Stop (ổn định 10 giây) giúp rút ngắn đáng kể thời gian xử lý mỗi mẻ.
 
 ---
 

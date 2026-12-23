@@ -105,7 +105,7 @@ Do hệ thống vận hành trên Custom Backend (Spring Boot + PostgreSQL) thay
    - Mọi thao tác đọc/cập nhật đơn hàng (`GET /orders/{id}`, `start-ai`, `confirm`, `complete`), đọc/gửi tin nhắn (`ChatController`) và tải tệp media đều kiểm tra bắt buộc người gọi phải là **Buyer của đơn, Seller sở hữu listing hoặc Admin**.
    - Tầng **Realtime STOMP Gateway** kích hoạt `StompAuthChannelInterceptor` + `TopicAuthorizationService`: kiểm tra JWT khi `CONNECT` và xác minh quyền truy cập đơn qua Core Backend trước khi cho phép `SUBSCRIBE` vào `/topic/orders/{orderId}` hoặc `/topic/users/{userId}/notifications`.
 3. **Bảo vệ giao dịch tài chính & Kênh nội bộ:**
-   - Giao tiếp giữa `core-backend` ↔ `ai-service` và `realtime-service` được bảo vệ bằng header `X-Internal-Secret` nạp từ biến môi trường (không lưu cứng trong mã nguồn).
+   - Giao tiếp giữa `core-backend` ↔ `ai-service` và `realtime-service` được bảo vệ bằng header `X-Internal-Secret` cấu hình qua biến môi trường `INTERNAL_API_KEY` (kèm giá trị mặc định cục bộ khi chạy thử nghiệm).
    - Cơ chế hủy đơn (`cancelOrder`) chỉ hoàn tiền đối với đơn đã khóa ký quỹ (`ESCROW_LOCKED` trở lên) và đồng thời hoàn trả số lượng tồn kho `availableQuantity` về bảng `listings`, ngăn chặn tuyệt đối lỗi hoàn tiền sai trạng thái.
    - Cơ chế phát sự kiện Realtime đăng ký qua `TransactionSynchronizationManager.afterCommit()` bảo đảm không bao giờ đẩy thông báo thành công nếu giao dịch cơ sở dữ liệu bị rollback.
 

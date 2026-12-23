@@ -101,7 +101,7 @@ Tại bước thanh toán, hệ thống kiểm tra tồn kho, số dư ví và t
 | # | Nhóm tính năng | Chức năng cụ thể | Mức ưu tiên | Phạm vi nghiệp vụ & Giải pháp kỹ thuật |
 |:---:|---|---|:---:|---|
 | 1 | Xác thực & Hồ sơ | Đăng ký, Đăng nhập, Refresh Token, Quản lý hồ sơ & KYC người bán | **Must-Have** | Spring Security Stateless JWT + BCrypt, `FlutterSecureStorage`, quy trình đăng ký người bán 3 bước |
-| 2 | Sàn giao dịch (Marketplace) | Duyệt chợ, tìm kiếm, lọc theo loài/tỉnh/giá, chi tiết lô cá, đăng tin kèm ảnh | **Must-Have** | REST API chuẩn hóa, kiểm duyệt tin đăng (`PENDING_REVIEW` → `ACTIVE`), upload ảnh Cloudinary |
+| 2 | Sàn giao dịch (Marketplace) | Duyệt chợ, tìm kiếm, lọc theo loài/tỉnh/giá, chi tiết lô cá, đăng tin kèm ảnh | **Must-Have** | REST API chuẩn hóa, kiểm duyệt tin đăng (`PENDING_REVIEW` → `AVAILABLE`), upload ảnh Cloudinary |
 | 3 | Giỏ hàng & Thanh toán ký quỹ | Giỏ hàng cục bộ, Checkout đa đơn, khóa tiền Escrow, lịch sử giao dịch | **Must-Have** | Tính tiền chính xác bằng `BigDecimal`, chụp giá tại thời điểm mua, Optimistic Locking (`@Version`) |
 | 4 | Kiểm đếm AI (Computer Vision) | Tải video theo nhiều mẻ, đếm cá bằng YOLOv8-seg, ước tính sinh khối, ảnh bằng chứng SHA-256 | **Must-Have** | Xử lý phía dịch vụ FastAPI + Ultralytics YOLOv8-seg để bảo đảm chống gian lận ký quỹ và tải video nặng |
 | 5 | Đối soát & Tranh chấp | So sánh số đếm hai chiều (ngưỡng 10%), xác nhận nhận hàng, mở khiếu nại | **Must-Have** | Phân loại tự động `MATCHED / ACCEPTABLE / NEEDS_MORE / NEEDS_REVIEW`, luồng xử lý Dispute |
@@ -112,7 +112,7 @@ Tại bước thanh toán, hệ thống kiểm tra tồn kho, số dư ví và t
 ### 3.2. Yêu cầu phi chức năng
 
 - **Hiệu năng & Trải nghiệm di động:** Giao diện Flutter duy trì độ mượt mục tiêu 58–60 FPS, không khóa luồng UI khi tải dữ liệu hoặc chờ dịch vụ AI phân tích video.
-- **Bảo mật & Toàn vẹn tài chính:** Toàn bộ phép tính tiền sử dụng `BigDecimal`, kiểm tra quyền sở hữu ở tầng Backend cho mọi thao tác đơn hàng/chat/ví, truyền tải token qua kênh an toàn và quản lý khóa bí mật qua biến môi trường.
+- **Bảo mật & Toàn vẹn tài chính:** Toàn bộ phép tính tiền sử dụng `BigDecimal`, kiểm tra quyền sở hữu ở tầng Backend cho mọi thao tác đơn hàng/chat/ví, truyền tải token qua kênh an toàn và hỗ trợ cấu hình tham số bảo mật qua biến môi trường.
 - **Khả năng bảo trì & Mở rộng:** Ứng dụng Flutter tuân thủ kiến trúc Clean Architecture 3 tầng (Presentation – Domain – Data); hệ thống backend tách biệt rõ dịch vụ nghiệp vụ (Core), dịch vụ AI (Python) và cổng Realtime (WebSocket/STOMP).
 
 ---
