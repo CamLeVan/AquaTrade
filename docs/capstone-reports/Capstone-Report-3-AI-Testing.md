@@ -15,8 +15,8 @@
 | Thành viên 2 | Lê Văn Cảm — `23IT.B016` — Phụ trách Backend & Realtime (33.4%) |
 | Thành viên 3 | Phạm Mai Gia Huy — `23IT.B081` — Phụ trách Frontend & Mobile Flutter (33.3%) |
 
-- **GitHub Repository:** [github.com/CamLeVan/AQUATRADE_AI](https://github.com/CamLeVan/AQUATRADE_AI)
-- **Internal Testing APK (`v0.3.0-beta`):** [github.com/CamLeVan/AQUATRADE_AI/releases/tag/v0.3.0-beta](https://github.com/CamLeVan/AQUATRADE_AI/releases/tag/v0.3.0-beta)
+- **GitHub Repository:** [github.com/CamLeVan/AquaTrade](https://github.com/CamLeVan/AquaTrade)
+- **Internal Testing APK (`v0.3.0-beta` / `v1.0.0`):** [github.com/CamLeVan/AquaTrade/tags](https://github.com/CamLeVan/AquaTrade/tags) & [Google Drive Release APK](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link)
 - **Video Demo:** [Thư mục Video Demo AquaTrade AI (Google Drive)](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link)
 
 ---
@@ -161,7 +161,7 @@ Song song đó, bộ theo dõi **Kalman Filter + Hungarian IoU Matching (`Simple
 ### 3.2. Profiling hiệu năng di động và Đóng gói kiểm thử nội bộ
 
 - **Tốc độ dựng hình (Frame Rate):** Giao diện Flutter sử dụng `StatefulShellRoute.indexedStack` giữ trạng thái tab, tải ảnh có bộ nhớ đệm và tách toàn bộ tác vụ nặng (nén ảnh, tải video Cloudinary, suy luận AI) ra khỏi UI thread, đạt độ mượt **58–60 FPS** trên các luồng cuộn danh sách Chợ, Chi tiết sản phẩm và Lịch sử đơn hàng.
-- **Đóng gói bản dựng kiểm thử & phát hành (Signed Release APK):** Bản dựng Android (`aquatrade-v1.0.0-release.apk`, dung lượng **60.11 MB**) đã được ký bằng chứng chỉ release (`aquatrade-release.jks`, RSA 2048-bit), mã kiểm tra toàn vẹn SHA-256: `F1520E37866096FD678704A7F859DFEAA2EBD5F3E7B339717D18171D62990EB4`, phát hành tại [GitHub Releases](https://github.com/CamLeVan/AQUATRADE_AI/releases).
+- **Đóng gói bản dựng kiểm thử & phát hành (Signed Release APK):** Bản dựng Android (`aquatrade-v1.0.0-release.apk`, dung lượng **60.11 MB**) đã được ký bằng chứng chỉ release (`aquatrade-release.jks`, RSA 2048-bit), mã kiểm tra toàn vẹn SHA-256: `A831583843F07E2B194C31DF6CAD7D4D41CD7B0B776E5F3505DFEC926F37AED4`, lưu trữ tại [Google Drive Release](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link) và mã nguồn tại [github.com/CamLeVan/AquaTrade](https://github.com/CamLeVan/AquaTrade).
 
 ### 3.3. Ma trận nghiệm thu tích hợp toàn tuyến (AT01–AT10)
 

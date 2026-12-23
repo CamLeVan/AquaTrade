@@ -16,7 +16,7 @@
 | Thành viên 3 | Phạm Mai Gia Huy — `23IT.B081` — Phụ trách Frontend & Mobile Flutter (33.3%) |
 
 - **Figma Interactive Prototype (30 màn hình):** [AquaTrade UI/UX Design](https://www.figma.com/design/FAlBg19DnuDZLTANrdAg3g/AquaTrade?node-id=0-1)
-- **GitHub Repository:** [github.com/CamLeVan/AQUATRADE_AI](https://github.com/CamLeVan/AQUATRADE_AI)
+- **GitHub Repository:** [github.com/CamLeVan/AquaTrade](https://github.com/CamLeVan/AquaTrade)
 - **Video Demo:** [Thư mục Video Demo AquaTrade AI (Google Drive)](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link)
 
 ---

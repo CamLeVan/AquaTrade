@@ -15,7 +15,7 @@
 | Thành viên 2 | Lê Văn Cảm — `23IT.B016` — Core Backend, Escrow & Realtime Gateway (33.4%) |
 | Thành viên 3 | Phạm Mai Gia Huy — `23IT.B081` — Flutter Mobile App & React Web Portal (33.3%) |
 
-- **GitHub Repository (`main`):** [github.com/CamLeVan/AQUATRADE_AI](https://github.com/CamLeVan/AQUATRADE_AI)
+- **GitHub Repository (`main`):** [github.com/CamLeVan/AquaTrade](https://github.com/CamLeVan/AquaTrade)
 - **Figma Interactive Prototype (30 màn hình):** [AquaTrade UI/UX Design](https://www.figma.com/design/FAlBg19DnuDZLTANrdAg3g/AquaTrade?node-id=0-1)
 - **Video Demo HD (3–5 phút):** [Thư mục Video Demo AquaTrade AI (Google Drive)](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link)
 
@@ -178,8 +178,8 @@ Việc phân tách thành ba dịch vụ chuyên biệt mang lại lợi ích r�
 
 - **Công thức đơn hàng nhất quán giữa Mobile và Backend:**
   > **Tổng thanh toán** = (`unitPriceAtPurchase` × `finalQuantity`) + `50.000 đ` (vận chuyển) + `25.000 đ` (phí AI)
-- **Chu trình dòng tiền:** Khi đặt đơn trả ngay, số dư ví Buyer bị trừ trong cùng transaction và ghi nhận `ESCROW_LOCK`. Khi hủy đơn, hệ thống chỉ hoàn tiền đối với đơn đã khóa ký quỹ và đồng thời hoàn trả `availableQuantity` về `listings`. Khi Admin duyệt chi (`approvePayout`), hệ thống cộng `unitPriceAtPurchase × finalQuantity` cho ví Seller (`ORDER_PAYOUT`), ghi nhận phí AI `25.000 đ` vào `SystemTreasury` (`PLATFORM_COMMISSION`) và chốt trạng thái `COMPLETED`.
-- **Bảo mật & Cô lập dữ liệu:** Mật khẩu băm BCrypt; xác thực Stateless JWT + Refresh Token xoay vòng; kiểm tra trạng thái tài khoản `ACTIVE`; kiểm tra quyền sở hữu bắt buộc trên mọi API đơn hàng, chat, media và STOMP topic (`StompAuthChannelInterceptor` + `TopicAuthorizationService`); quản lý toàn bộ khóa bí mật qua biến môi trường.
+- **Chu trình dòng tiền:** Khi đặt đơn trả ngay, số dư ví Buyer bị trừ trong cùng transaction và ghi nhận `ESCROW_LOCK` (ví dụ đơn 40 con giá 2.000 đ/con khóa `155.000 đ` gồm `80.000 đ` tiền hàng + `50.000 đ` phí vận chuyển + `25.000 đ` phí AI). Khi hủy đơn, hệ thống chỉ hoàn tiền đối với đơn đã khóa ký quỹ và đồng thời hoàn trả `availableQuantity` về `listings`. Khi Admin duyệt chi (`approvePayout`), hệ thống hạch toán kép: ghi nhận `ORDER_PAYOUT` tiền hàng (`+80.000 đ`), khấu trừ phí nền tảng 5% (`-4.000 đ`), cộng số dư ròng về ví Seller (`+76.000 đ`), đồng thời cộng phí AI (`25.000 đ`) cùng hoa hồng 5% (`4.000 đ`, tổng `+29.000 đ`) vào doanh thu `SystemTreasury` (`PLATFORM_COMMISSION`), giải phóng Escrow cho Buyer (`ESCROW_RELEASE`) và chốt trạng thái `COMPLETED`.
+- **Bảo mật & Cô lập dữ liệu:** Mật khẩu băm BCrypt; xác thực Stateless JWT + Refresh Token xoay vòng; kiểm tra trạng thái tài khoản `ACTIVE`; kiểm tra quyền sở hữu bắt buộc trên mọi API đơn hàng, chat, media và STOMP topic (`StompAuthChannelInterceptor` + `TopicAuthorizationService`); hỗ trợ ghi đè tham số bảo mật qua biến môi trường (`${ENV:...}`) khi triển khai thực tế và giữ giá trị cấu hình mặc định cục bộ phục vụ vận hành demo.
 
 ---
 
@@ -269,7 +269,7 @@ Mô hình `ai-service/models/best.pt` (YOLOv8n-seg, 6.47 MB, SHA-256 `8802555c..
 | Mã | Kịch bản nghiệm thu toàn tuyến | Tiêu chí chấp nhận | Kết quả |
 |:---:|---|---|:---:|
 | **AT01** | Khách mở Chợ, xem chi tiết, bấm thêm giỏ | Mở sheet mời đăng nhập đúng ngữ cảnh | **PASS** |
-| **AT02** | Seller đăng tin mới → Admin phê duyệt | Chuyển `PENDING_REVIEW` → `ACTIVE` công khai | **PASS** |
+| **AT02** | Seller đăng tin mới → Admin phê duyệt | Chuyển `PENDING_REVIEW` → `AVAILABLE` công khai trên Chợ | **PASS** |
 | **AT03** | Buyer nạp tiền ví → Admin duyệt | Tạo `PENDING`, chỉ cộng số dư sau khi duyệt | **PASS** |
 | **AT04** | Checkout giỏ 2 sản phẩm | Tạo 2 đơn độc lập, khóa đúng tổng tiền + phí | **PASS** |
 | **AT05** | Tài khoản ngoài đơn gọi API chi tiết/chat/STOMP | Bị chặn `403 Forbidden` và từ chối subscribe | **PASS** |
@@ -312,23 +312,24 @@ Mô hình `ai-service/models/best.pt` (YOLOv8n-seg, 6.47 MB, SHA-256 `8802555c..
 | **Realtime Gateway** | `ws://localhost:8090/ws` | `.\scripts\start-local.ps1 realtime` |
 | **AI Service** | `http://localhost:8000` | `.\scripts\start-local.ps1 ai` |
 | **Web Portal (React)** | `http://localhost:3000` | `.\scripts\start-local.ps1 web` |
-| **Flutter Mobile App** | Android Emulator / Physical Device | `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1 --dart-define=REALTIME_WS_URL=ws://10.0.2.2:8090/ws` |
+| **Flutter Mobile App** | Android thật (USB) / Emulator | Cài `aquatrade-v1.0.0-release.apk` + `adb reverse tcp:8080 tcp:8080` & `tcp:8090 tcp:8090` (hoặc `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1`) |
 | **PostgreSQL / Redis** | `localhost:5432` (`aquatrade_db`) / `localhost:6379` | Bật dịch vụ hệ thống trước khi chạy 4 tiến trình trên |
 
 ---
 
 ## PHỤ LỤC B. KỊCH BẢN BẢO VỆ, ĐỀ CƯƠNG SLIDE VÀ CÂU HỎI PHẢN BIỆN
 
-### B.1. Kịch bản Video Demo trên thiết bị thật (3–5 phút)
+### B.1. Kịch bản Video Demo HD thực tế (`AquaTrade_AI_Master_Demo_40Fish_2Batch.mp4` — 4 phút 11 giây)
 
-| Thời lượng | Thao tác trình diễn | Điểm nhấn kỹ thuật |
+| Thời lượng | Thao tác trình diễn thực tế | Điểm nhấn kỹ thuật đã kiểm chứng |
 |---|---|---|
-| `0:00 – 0:40` | Mở app Flutter ở chế độ Khách → duyệt Chợ, lọc loài/tỉnh, xem chi tiết | Trải nghiệm mượt 60 FPS, Guest Mode + AuthGate |
-| `0:40 – 1:20` | Đăng nhập Buyer → thêm 2 sản phẩm → Checkout ví ký quỹ | Tạo 2 đơn độc lập, khóa Escrow, ghi sổ `Transaction` |
-| `1:20 – 2:15` | Chuyển tài khoản Seller → tải 2 mẻ video cá lên Cloudinary → kích hoạt AI | Pipeline FastAPI + YOLOv8n-seg, ảnh bằng chứng + SHA-256 |
-| `2:15 – 3:00` | Quay lại Buyer → xem cập nhật Realtime & tổng cộng dồn 2 mẻ → Xác nhận | Redis Pub/Sub → STOMP, đối soát ngưỡng 10% |
-| `3:00 – 3:40` | Tắt Wi-Fi/4G → mở Chợ & Đơn hàng từ SQLite, sửa giỏ → bật mạng lại | Chứng minh Offline-First Cache & tự đồng bộ nền |
-| `3:40 – 4:30` | Admin duyệt chi trả (`approvePayout`) → kiểm tra số dư ví Seller & Treasury | Khép kín dòng tiền Escrow và tổng kết bộ test 53/53 PASS |
+| `0:00 – 0:50` | **Màn 1:** Seller đăng lô `Ca Tra Giong VKU` (`1.000 con`, `2.000đ/con`, `PENDING_REVIEW`) → Cảm trên Web Admin (`:3000`) duyệt sang `AVAILABLE` | Kiểm duyệt đầu vào hai chiều Android ↔ Web Admin (Chợ tăng `6 → 7 Live`) |
+| `0:50 – 1:01` | **Màn 2:** Chế độ Khách (`Xin chào, Khách`) mở Chợ thấy ngay `Ca Tra Giong VKU` → bấm `THÊM VÀO GIỎ` | Trải nghiệm Guest Mode tự do + kích hoạt `AuthGate` giữ nguyên ngữ cảnh |
+| `1:01 – 1:35` | **Màn 3:** Buyer đăng nhập → đặt đúng **`40 con`** → Checkout bằng Ví AquaTrade → tạo đơn `#92f5c564` | Khóa Escrow nguyên tử **`155.000đ`** (`80k hàng + 50k ship + 25k AI`), `BigDecimal` + `@Version` |
+| `1:35 – 2:46` | **Màn 4:** Seller quét AI bất đồng bộ **2 mẻ liên tiếp**: Mẻ 1 (`1.mp4` → `27 con`, `67% NEEDS_MORE`) + Mẻ 2 (`fisshAiForLife2.mp4` → `+9 con`) + chiếu Log AI sống `:8000` | YOLOv8n-seg Smart Stop 10s, cộng dồn **`36/40 con (90% ACCEPTABLE)`**, 2 ảnh bounding box Cloudinary + 2 mã `SHA-256` |
+| `2:46 – 3:11` | **Màn 5:** Seller giao hàng (`DELIVERED`) → Buyer xem 2 mẻ AI, gửi **Chat Realtime** → bấm `Xác nhận đã nhận đủ hàng` | Redis Pub/Sub → STOMP `:8090`, đối soát 2 chiều tùy chọn, chuyển `READY_TO_PAYOUT` |
+| `3:11 – 3:48` | **Màn 6:** Web Admin bấm **`GIẢI NGÂN NGAY`** (`HTTP 200`) → Kiểm tra sổ cái Ví Buyer & Ví Seller trên Android | Kế toán kép 3 bên khớp từng đồng: Buyer `±155k`, Seller `+80k / -4k (5%) / +76k`, Doanh thu Admin `+29k` (`110.5k → 139.5k`) |
+| `3:48 – 4:11` | **Màn 7 & 8:** Bật **Chế độ Máy bay ✈️** mở Chợ đọc mượt từ SQLite Cache → Tổng kết 53/53 PASS | Chứng minh Offline-First không crash và bộ chỉ số kiểm thử toàn hệ thống |
 
 ### B.2. Đề cương bộ Slide thuyết trình bảo vệ (12 trang)
 
@@ -363,9 +364,9 @@ Bộ slide hoàn chỉnh đã được xuất tại `docs/capstone-reports/AquaT
 |:---:|---|:---:|---|
 | 1 | **Báo cáo kỹ thuật tổng hợp (PDF, 25–40 trang)** + Bộ 4 báo cáo mốc | **Hoàn tất** | `output/pdf/Capstone-Report-1..4.pdf` |
 | 2 | **Slide thuyết trình bảo vệ (12 slides)** | **Hoàn tất** | `docs/capstone-reports/AquaTrade_AI_Defense_Slides.pptx` |
-| 3 | **Production-Signed Release Binary (APK đã ký số)** | **Hoàn tất** | `output/release/aquatrade-v1.0.0-release.apk` (60.11 MB, SHA-256: `F1520E37...62990EB4`) |
-| 4 | **Clean GitHub Code Repository (`main` branch)** | **Hoàn tất** | [github.com/CamLeVan/AQUATRADE_AI](https://github.com/CamLeVan/AQUATRADE_AI) |
-| 5 | **Video Demo HD (3–5 phút) trên thiết bị vật lý thật** | **Hoàn tất** | [Google Drive — Video Demo AquaTrade AI](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link) |
+| 3 | **Production-Signed Release Binary (APK đã ký số)** | **Hoàn tất** | `output/release/aquatrade-v1.0.0-release.apk` (60.11 MB, SHA-256: `A8315838...F37AED4`) |
+| 4 | **Clean GitHub Code Repository (`main` branch)** | **Hoàn tất** | [github.com/CamLeVan/AquaTrade](https://github.com/CamLeVan/AquaTrade) |
+| 5 | **Video Demo HD (4 phút 11 giây) Android + Web Admin + AI** | **Hoàn tất** | [Google Drive — Video Demo AquaTrade AI](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link) |
 
 ---
 

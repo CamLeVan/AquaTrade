@@ -15,7 +15,7 @@
 | Thành viên 2 | Lê Văn Cảm — `23IT.B016` — Phụ trách Backend & Realtime (33.4%) |
 | Thành viên 3 | Phạm Mai Gia Huy — `23IT.B081` — Phụ trách Frontend & Mobile Flutter (33.3%) |
 
-- **GitHub Repository & Tag M2:** [github.com/CamLeVan/AQUATRADE_AI/tree/milestone-2](https://github.com/CamLeVan/AQUATRADE_AI/tree/milestone-2)
+- **GitHub Repository & Tag M2:** [github.com/CamLeVan/AquaTrade/tree/milestone-2](https://github.com/CamLeVan/AquaTrade/tree/milestone-2)
 - **Figma Prototype:** [AquaTrade UI/UX Design](https://www.figma.com/design/FAlBg19DnuDZLTANrdAg3g/AquaTrade?node-id=0-1)
 - **Video Demo Milestone 2 (2–3 phút):** [Thư mục Video Demo AquaTrade AI (Google Drive)](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link)
 
@@ -153,5 +153,5 @@ Do hệ thống vận hành trên Custom Backend (Spring Boot + PostgreSQL) thay
 | Bảo mật JWT, RBAC, Ownership Guard và STOMP Auth | **Hoàn thành** | `SecurityConfig`, `OrderAccessService`, `InternalApiKeyFilter`, `TopicAuthorizationService` |
 | Luồng Checkout ký quỹ (Escrow), Ví nội bộ & Duyệt chi trả | **Hoàn thành** | `OrderServiceImpl`, `WalletServiceImpl`, lịch sử sổ cái `Transaction` |
 | Tích hợp AI kiểm đếm đa mẻ & Realtime Redis/STOMP | **Hoàn thành** | `ai-service` (`api_server.py`, `fish_counter.py`), `realtime-service` (`EventRouter`) |
-| GitHub Repository & Tag M2 | **Hoàn thành** | [github.com/CamLeVan/AQUATRADE_AI/tree/milestone-2](https://github.com/CamLeVan/AQUATRADE_AI/tree/milestone-2) |
+| GitHub Repository & Tag M2 | **Hoàn thành** | [github.com/CamLeVan/AquaTrade/tree/milestone-2](https://github.com/CamLeVan/AquaTrade/tree/milestone-2) |
 | Video Demo Milestone 2 (2–3 phút) | **Hoàn thành** | [Google Drive — Video Demo AquaTrade AI](https://drive.google.com/drive/folders/1zGv4sV7UeTrcyq4axKWVP3rwSaEE1LoQ?usp=drive_link) |
